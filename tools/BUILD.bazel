@@ -1,0 +1,16 @@
+# Formatting, linting and shared Bazel settings from bazel_style.
+
+load("@bazel_lib//lib:write_source_files.bzl", "write_source_files")
+load("@bazel_style//:defs.bzl", "style")
+
+# bazel run //tools:format formats every git-tracked file, //tools:format.check
+# only checks, and //tools:lint lints the Starlark.
+style()
+
+# Bazel cannot import a .bazelrc from another module, so tools/shared.bazelrc
+# holds a copy from bazel_style. bazel run //tools:bazelrc refreshes it, and
+# //tools:bazelrc_test fails while the copy is stale.
+write_source_files(
+    name = "bazelrc",
+    files = {"shared.bazelrc": "@bazel_style//bazelrc:shared.bazelrc"},
+)

@@ -1,0 +1,30 @@
+module(
+    name = "intervals",
+    version = "0.0.0",
+)
+
+bazel_dep(name = "aspect_rules_js", version = "3.6.1")
+bazel_dep(name = "bazel_lib", version = "3.9.0")
+bazel_dep(name = "rules_nodejs", version = "6.7.7")
+
+# Node runs the tests and //:serve.
+node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node", dev_dependency = True)
+node.toolchain(node_version = "24.22.1")
+
+# Formatting, Starlark lint and shared Bazel settings from
+# benbirt/bazel-style: bazel run //tools:format, //tools:format.check,
+# //tools:lint and //tools:bazelrc.
+bazel_dep(name = "bazel_style", version = "0.0.0", dev_dependency = True)
+git_override(
+    module_name = "bazel_style",
+    commit = "9b50d9945961a2d856428d388c10412dc662744b",
+    remote = "https://github.com/benbirt/bazel-style.git",
+)
+
+# The development server behind //:serve, from benbirt/flip7-scorecard.
+bazel_dep(name = "flip7_scorecard", version = "0.0.0")
+git_override(
+    module_name = "flip7_scorecard",
+    commit = "2283de1f68f76340486c133a88035789c5b5f8b1",
+    remote = "https://github.com/benbirt/flip7-scorecard.git",
+)

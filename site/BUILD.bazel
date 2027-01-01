@@ -1,0 +1,11 @@
+filegroup(
+    name = "static",
+    srcs = [
+        "icon-192.png",
+        "icon-512.png",
+        "index.html",
+        "manifest.webmanifest",
+        "style.css",
+    ] + glob(["clips/*.mp3"]),
+    visibility = ["//:__pkg__"],
+)

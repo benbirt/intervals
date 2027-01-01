@@ -1,0 +1,36 @@
+load("@aspect_rules_js//js:defs.bzl", "js_binary", "js_info_files", "js_library")
+load("@bazel_lib//lib:copy_to_directory.bzl", "copy_to_directory")
+
+# Marks the JavaScript as ES modules for Node.
+js_library(
+    name = "package_json",
+    srcs = ["package.json"],
+    visibility = ["//tests:__pkg__"],
+)
+
+# The page's module and every module it imports.
+js_info_files(
+    name = "scripts",
+    srcs = ["//site/js:app"],
+)
+
+# The site as GitHub Pages serves it: bazel build //:public, then bazel-bin/public.
+copy_to_directory(
+    name = "public",
+    srcs = [
+        ":scripts",
+        "//site:static",
+    ],
+    root_paths = ["site"],
+)
+
+# Serves the site at http://localhost:8080/: bazel run //:serve
+js_binary(
+    name = "serve",
+    args = ["--root=public"],
+    data = [
+        ":package_json",
+        ":public",
+    ],
+    entry_point = "@flip7_scorecard//tools/serve",
+)

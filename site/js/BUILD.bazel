@@ -1,0 +1,29 @@
+# The site's JavaScript modules, which the browser loads as they are: one
+# js_library each, depending on the modules it imports.
+
+load("@aspect_rules_js//js:defs.bzl", "js_library")
+
+# The workout's steps and its audio, as samples and as a WAV file.
+js_library(
+    name = "track",
+    srcs = ["track.js"],
+    visibility = ["//tests:__pkg__"],
+)
+
+# The two ways of playing the audio.
+js_library(
+    name = "players",
+    srcs = ["players.js"],
+    deps = [":track"],
+)
+
+# The page.
+js_library(
+    name = "app",
+    srcs = ["app.js"],
+    visibility = ["//:__pkg__"],
+    deps = [
+        ":players",
+        ":track",
+    ],
+)

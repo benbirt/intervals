@@ -1,0 +1,12 @@
+load("@aspect_rules_js//js:defs.bzl", "js_test")
+
+js_test(
+    name = "track_test",
+    size = "small",
+    data = [
+        "track.test.js",
+        "//:package_json",
+        "//site/js:track",
+    ],
+    entry_point = "track.test.js",
+)
