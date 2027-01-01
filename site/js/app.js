@@ -165,7 +165,7 @@ function summarise() {
   $("#start").disabled = $("#save").disabled = $("#share").disabled = Boolean(problem);
 
   const copy = savedCopy();
-  $("#save").textContent = !copy ? "Save" : copy.text === format(workout) ? "Saved" : "Save changes";
+  $("#save").textContent = !copy ? "Save" : copy.text === format(workout) ? "Saved" : "Save edits";
 
   const pocket = isPocket();
   for (const input of document.querySelectorAll("[name=mode]")) input.checked = (input.value === "pocket") === pocket;
