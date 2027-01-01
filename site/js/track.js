@@ -1,58 +1,48 @@
-// The workout's steps and its audio. The whole workout is one block of samples,
-// so that its timing does not depend on page timers, which a phone may slow
-// down or stop when it is locked.
+// What a workout sounds like: when each sound starts, and the whole workout as
+// one MP3 file, which a phone keeps playing while it is locked.
+//
+// Every file in site/sounds/ is made of MP3 frames of one size that do not
+// depend on each other (//tools/sounds encodes them so). The MP3 file is
+// therefore built by copying frames, with silence between the sounds.
 
-export const RATE = 16000;
-export const STEP = 30;
-const TAIL = 3; // seconds after the last step, for "Workout complete"
-const ORDER = ["ski", "rest", "row", "rest", "pushups", "rest", "squats", "rest"];
+import { clipFor, nearestClipFor } from "./exercises.js";
+import { duration } from "./workout.js";
 
-export function plan(length) {
-  const list = [{ clip: "ready", at: 0, secs: 10 }];
-  for (let at = 10, i = 0; at < length; at += STEP, i++)
-    list.push({ clip: ORDER[i % ORDER.length], at, secs: Math.min(STEP, length - at) });
+export const LEAD_IN = 10; // seconds of "Get ready" before the first step
+const TAIL = 4; // seconds after the last step, for the closing sounds
+export const FRAME_BYTES = 144;
+export const FRAME_SECS = 576 / 24000;
+
+// The steps as they are played, starting with the lead-in.
+export function playedSteps(steps) {
+  const ready = { name: "Get ready", secs: LEAD_IN, at: 0, kind: "prepare", round: null };
+  return [ready, ...steps.map((s) => ({ ...s, at: s.at + LEAD_IN }))];
+}
+
+// The sounds in order: { at, file }, where file names one in site/sounds/.
+// In pocket mode there is no live speech for the names without a clip.
+export function cues(played, pocket) {
+  const list = [];
+  for (const { name, at, secs } of played) {
+    if (at > 0) list.push({ at, file: "go" });
+    const clip = pocket ? nearestClipFor(name) : clipFor(name);
+    if (clip) list.push({ at: at + (at > 0 ? 0.45 : 0), file: clip });
+    if (secs >= 5) for (const before of [3, 2, 1]) list.push({ at: at + secs - before, file: "count" });
+  }
+  const end = duration(played);
+  list.push({ at: end, file: "finish" }, { at: end + 1.2, file: "complete" });
   return list;
 }
 
-// clips maps a step's clip name to its samples at RATE.
-export function render(steps, length, clips) {
-  const pcm = new Int16Array((length + TAIL) * RATE);
-  const put = (at, samples) => {
-    const from = Math.round(at * RATE);
-    for (let i = 0; i < samples.length && from + i < pcm.length; i++)
-      pcm[from + i] = Math.max(-32768, Math.min(32767, pcm[from + i] + samples[i] * 32767));
-  };
-  const beep = (hz, secs) =>
-    Float32Array.from({ length: secs * RATE }, (_, i) => {
-      const t = i / RATE;
-      return 0.5 * Math.sin(2 * Math.PI * hz * t) * Math.min(1, t / 0.01, (secs - t) / 0.02);
-    });
-  const low = beep(880, 0.15),
-    high = beep(1320, 0.4);
-  for (const s of steps) {
-    const end = s.at + s.secs;
-    for (const before of [3, 2, 1]) put(end - before, low);
-    put(end, high);
-    put(s.at + (s.at ? 0.45 : 0), clips[s.clip]);
-  }
-  put(length + 0.45, clips.done);
-  return pcm;
-}
+export const filesOf = (list) => [...new Set(list.map((c) => c.file))];
 
-export function wav(pcm) {
-  const h = new DataView(new ArrayBuffer(44));
-  const text = (o, s) => [...s].forEach((c, i) => h.setUint8(o + i, c.charCodeAt(0)));
-  text(0, "RIFF");
-  h.setUint32(4, 36 + pcm.byteLength, true);
-  text(8, "WAVEfmt ");
-  h.setUint32(16, 16, true);
-  h.setUint16(20, 1, true);
-  h.setUint16(22, 1, true);
-  h.setUint32(24, RATE, true);
-  h.setUint32(28, RATE * 2, true);
-  h.setUint16(32, 2, true);
-  h.setUint16(34, 16, true);
-  text(36, "data");
-  h.setUint32(40, pcm.byteLength, true);
-  return new Blob([h, pcm], { type: "audio/wav" });
+// The workout as the bytes of an MP3 file. files maps a name to a file's bytes
+// and must include "silence", which is one frame long. Where sounds overlap,
+// the later one wins.
+export function mp3(list, played, files) {
+  const frames = Math.ceil((duration(played) + TAIL) / FRAME_SECS);
+  const bytes = new Uint8Array(frames * FRAME_BYTES);
+  for (let i = 0; i < frames; i++) bytes.set(files.silence, i * FRAME_BYTES);
+  for (const { at, file } of list) bytes.set(files[file], Math.round(at / FRAME_SECS) * FRAME_BYTES);
+  return bytes;
 }

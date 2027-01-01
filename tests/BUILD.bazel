@@ -1,12 +1,37 @@
 load("@aspect_rules_js//js:defs.bzl", "js_test")
 
 js_test(
+    name = "workout_test",
+    size = "small",
+    data = [
+        "workout.test.js",
+        "//:package_json",
+        "//site/js:workout",
+    ],
+    entry_point = "workout.test.js",
+)
+
+js_test(
     name = "track_test",
     size = "small",
     data = [
         "track.test.js",
         "//:package_json",
+        "//site:sounds",
         "//site/js:track",
     ],
     entry_point = "track.test.js",
+)
+
+js_test(
+    name = "site_test",
+    size = "small",
+    data = [
+        "site.test.js",
+        "//:package_json",
+        "//:public",
+        "//site/js:prompt",
+        "//site/js:workout",
+    ],
+    entry_point = "site.test.js",
 )

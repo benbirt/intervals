@@ -1,0 +1,28 @@
+# Intervals: how to make a workout link
+
+Intervals (https://intervals.benbirt.io) is an interval timer for gym workouts. Write the workout after "#" in the link: there is no API, account or upload. Opening the link shows the workout ready to edit, save and start.
+
+## Example
+
+A workout with a title, a warm-up, three rounds of two exercises with rests, and a cool-down:
+
+https://intervals.benbirt.io/#Leg+day;Warm+up+5:00,3x(Goblet+squats+0:45,Rest+0:15,Ski+1:00,Rest+0:30),Cool+down+2:00
+
+## Writing the part after the "#"
+
+1. Start with a title and a semicolon: `Leg+day;`
+2. Separate the steps with commas. A step is a name, then a time: `Goblet+squats+0:45`
+3. Give every step a time as m:ss, such as `0:05`, `1:30` or `12:00`. There are no rep-only steps: estimate a time and put the count in the name, such as `10+push+ups+0:40`.
+4. Write repeated rounds as a number, `x` and steps in `(...)`: `3x(Ski+1:00,Rest+0:30)`. Rounds can be nested.
+5. Write rests and transitions as their own steps, such as `Rest+0:30`. Nothing is added between steps.
+6. Write every space as `+`. Do not put any real spaces or line breaks in the link.
+7. Use only letters, digits and hyphens in names where you can. Names and titles cannot contain `,`, `;`, `(` or `)`. Percent-encode anything else, such as `%26` for &.
+
+## Details
+
+- The app counts down 10 seconds before the first step, so do not add a "Get ready" step.
+- Step names are read aloud. Keep them short and use common names, such as Row, Burpees or Kettlebell swings: those are also spoken while the phone is locked.
+- Names that start with Rest, Warm up or Cool down get their own colours.
+- A workout can last up to 3 hours. Add up all step times, including rounds, to check it matches the requested length.
+- To change a workout, read the steps from its link, then write a whole new link.
+- Show the bare link rather than a Markdown link, which can hide mistakes.

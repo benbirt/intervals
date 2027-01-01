@@ -1,0 +1,11 @@
+load("@aspect_rules_js//js:defs.bzl", "js_binary")
+
+# Records site/sounds/. See sounds.js.
+js_binary(
+    name = "sounds",
+    data = [
+        "//:package_json",
+        "//site/js:exercises",
+    ],
+    entry_point = "sounds.js",
+)

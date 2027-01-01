@@ -1,11 +1,14 @@
-load("@aspect_rules_js//js:defs.bzl", "js_binary", "js_info_files", "js_library")
+load("@aspect_rules_js//js:defs.bzl", "js_binary", "js_info_files", "js_library", "js_run_binary")
 load("@bazel_lib//lib:copy_to_directory.bzl", "copy_to_directory")
 
 # Marks the JavaScript as ES modules for Node.
 js_library(
     name = "package_json",
     srcs = ["package.json"],
-    visibility = ["//tests:__pkg__"],
+    visibility = [
+        "//tests:__pkg__",
+        "//tools:__subpackages__",
+    ],
 )
 
 # The page's module and every module it imports.
@@ -14,14 +17,48 @@ js_info_files(
     srcs = ["//site/js:app"],
 )
 
+copy_to_directory(
+    name = "sources",
+    srcs = [
+        ":scripts",
+        "//site:sounds",
+        "//site:static",
+        "//site:templates",
+    ],
+    root_paths = ["site"],
+)
+
+# index.html with the guide for agents in it, and sw.js with the files to keep
+# offline.
+js_run_binary(
+    name = "filled",
+    srcs = [":sources"],
+    outs = [
+        "filled/index.html",
+        "filled/sw.js",
+    ],
+    args = [
+        "sources",
+        "filled/index.html",
+        "filled/sw.js",
+    ],
+    tool = "//tools/build",
+)
+
 # The site as GitHub Pages serves it: bazel build //:public, then bazel-bin/public.
 copy_to_directory(
     name = "public",
     srcs = [
+        ":filled",
         ":scripts",
+        "//site:sounds",
         "//site:static",
     ],
-    root_paths = ["site"],
+    root_paths = [
+        "filled",
+        "site",
+    ],
+    visibility = ["//tests:__pkg__"],
 )
 
 # Serves the site at http://localhost:8080/: bazel run //:serve

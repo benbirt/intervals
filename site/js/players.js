@@ -1,17 +1,30 @@
-// Two ways of playing the workout. Each reports its position, which is the
-// workout's clock.
+// The two ways of playing a workout. Android silences Web Audio while the phone
+// is locked, and stops other apps' music when an <audio> element plays, so
+// neither does for both.
+//
+// A player's position, in seconds, is the workout's clock.
 
-import { RATE, wav } from "./track.js";
+import { filesOf, mp3 } from "./track.js";
 
-// An <audio> element playing a WAV file.
-export function trackPlayer(pcm, log) {
-  const url = URL.createObjectURL(wav(pcm)),
-    audio = new Audio(url);
-  for (const e of ["play", "pause", "ended", "stalled", "waiting", "error"])
-    audio.addEventListener(e, () => log(`audio: ${e} at ${audio.currentTime.toFixed(1)} s`));
+async function load(names) {
+  const one = async (name) => {
+    const response = await fetch(`sounds/${name}.mp3`);
+    if (!response.ok) throw new Error(`Could not load the sound “${name}”`);
+    return [name, await response.arrayBuffer()];
+  };
+  return Object.fromEntries(await Promise.all(names.map(one)));
+}
+
+// For a locked phone: one audio file, with controls on the lock screen.
+export async function pocketPlayer(list, played) {
+  const buffers = await load(["silence", ...filesOf(list)]);
+  const files = Object.fromEntries(Object.entries(buffers).map(([n, b]) => [n, new Uint8Array(b)]));
+  const url = URL.createObjectURL(new Blob([mp3(list, played, files)], { type: "audio/mpeg" }));
+  const audio = new Audio(url);
   return {
     play: () => audio.play(),
-    pause: () => audio.pause(),
+    pause: async () => audio.pause(),
+    seek: (secs) => (audio.currentTime = secs),
     position: () => audio.currentTime,
     paused: () => audio.paused,
     close() {
@@ -22,25 +35,39 @@ export function trackPlayer(pcm, log) {
   };
 }
 
-// A Web Audio buffer.
-export function webPlayer(pcm, ctx, log) {
-  const buffer = ctx.createBuffer(1, pcm.length, RATE),
-    data = buffer.getChannelData(0);
-  for (let i = 0; i < pcm.length; i++) data[i] = pcm[i] / 32768;
-  const source = new AudioBufferSourceNode(ctx, { buffer });
-  source.connect(ctx.destination);
-  let t0;
-  ctx.onstatechange = () => log(`Web Audio: ${ctx.state}`);
+// For a phone whose screen stays on: plays over other apps' music. The context
+// must have been created during the tap that starts the workout.
+export async function screenPlayer(list, ctx) {
+  const buffers = await load(filesOf(list));
+  for (const name in buffers) buffers[name] = await ctx.decodeAudioData(buffers[name]);
+  let sources = [];
+  let origin = ctx.currentTime; // the context's time at position 0
+  const position = () => ctx.currentTime - origin;
+
+  function schedule() {
+    for (const s of sources) s.disconnect();
+    const now = position();
+    sources = list
+      .filter((c) => c.at >= now - 0.05)
+      .map((c) => {
+        const source = new AudioBufferSourceNode(ctx, { buffer: buffers[c.file] });
+        source.connect(ctx.destination);
+        source.start(Math.max(ctx.currentTime, origin + c.at));
+        return source;
+      });
+  }
+
+  await ctx.suspend();
+  origin = ctx.currentTime;
+  schedule();
   return {
-    async play() {
-      await ctx.resume();
-      if (t0 === undefined) {
-        t0 = ctx.currentTime;
-        source.start();
-      }
-    },
+    play: () => ctx.resume(),
     pause: () => ctx.suspend(),
-    position: () => (t0 === undefined ? 0 : ctx.currentTime - t0),
+    seek(secs) {
+      origin = ctx.currentTime - secs;
+      schedule();
+    },
+    position,
     paused: () => ctx.state !== "running",
     close: () => ctx.close(),
   };
