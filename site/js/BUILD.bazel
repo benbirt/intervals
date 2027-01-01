@@ -1,5 +1,6 @@
 # The site's JavaScript modules, which the browser loads as they are: one
-# js_library each, depending on the modules it imports.
+# js_library each, depending on the modules it imports. The PostHog client comes
+# from benbirt/flip7-scorecard.
 
 load("@aspect_rules_js//js:defs.bzl", "js_library")
 
@@ -80,12 +81,21 @@ js_library(
     ],
 )
 
+# Where analytics counts and the events it sends.
+js_library(
+    name = "analytics_events",
+    srcs = ["analytics_events.js"],
+    visibility = ["//tests:__pkg__"],
+    deps = [":workout"],
+)
+
 # The page.
 js_library(
     name = "app",
     srcs = ["app.js"],
     visibility = ["//:__pkg__"],
     deps = [
+        ":analytics_events",
         ":dom",
         ":editor",
         ":exercises",
@@ -93,5 +103,16 @@ js_library(
         ":run",
         ":store",
         ":workout",
+        "@flip7_scorecard//site/js:analytics",
     ],
+)
+
+# The self-contained PostHog SDK file, which analytics.js imports. The /dir
+# target gives posthog-js's own directory, without its dependencies.
+genrule(
+    name = "posthog",
+    srcs = ["//:node_modules/posthog-js/dir"],
+    outs = ["posthog.js"],
+    cmd = "cp $(execpath //:node_modules/posthog-js/dir)/dist/module.no-external.js $@",
+    visibility = ["//:__pkg__"],
 )

@@ -1,5 +1,10 @@
 load("@aspect_rules_js//js:defs.bzl", "js_binary", "js_info_files", "js_library", "js_run_binary")
 load("@bazel_lib//lib:copy_to_directory.bzl", "copy_to_directory")
+load("@npm//:defs.bzl", "npm_link_all_packages")
+
+# Links pnpm-lock.yaml packages: posthog-js for //site/js:posthog and
+# //site:posthog_licence.
+npm_link_all_packages(name = "node_modules")
 
 # Marks the JavaScript as ES modules for Node.
 js_library(
@@ -21,10 +26,14 @@ copy_to_directory(
     name = "sources",
     srcs = [
         ":scripts",
+        "//site:posthog_licence",
         "//site:sounds",
         "//site:static",
         "//site:templates",
+        "//site/js:posthog",
     ],
+    # flip7-scorecard's analytics.js sits in site/js there too.
+    include_external_repositories = ["flip7_scorecard*"],
     root_paths = ["site"],
 )
 
@@ -51,9 +60,12 @@ copy_to_directory(
     srcs = [
         ":filled",
         ":scripts",
+        "//site:posthog_licence",
         "//site:sounds",
         "//site:static",
+        "//site/js:posthog",
     ],
+    include_external_repositories = ["flip7_scorecard*"],
     root_paths = [
         "filled",
         "site",

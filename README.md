@@ -8,7 +8,7 @@ https://intervals.benbirt.io/#Leg+day;Warm+up+5:00,3x(Ski+1:00,Rest+0:30),Cool+d
 
 `site/llms.txt` describes the format. `//tools/build` puts it into `index.html` for AI agents and fills in `sw.js` with the offline cache list and version. The app also includes it in the prompt it shares or copies for an AI app.
 
-Saved workouts stay in local storage. Nothing is sent to a server and there are no analytics; browsers do not send the `#` fragment of a link to the host.
+Workouts are never sent to a server: saved ones stay in local storage, and browsers do not send the `#` fragment of a link to the host. For what the deployed site counts, see [Usage analytics](#usage-analytics).
 
 ## Playback and audio
 
@@ -40,6 +40,18 @@ bazel build //:public     # site as deployed, in bazel-bin/public
 bazel run //tools:format
 bazel run //tools:lint
 ```
+
+## Usage analytics
+
+The deployed site counts visits with PostHog's EU cloud in cookieless mode, storing nothing in the browser. `benbirt/flip7-scorecard`, pinned in `MODULE.bazel`, provides the `analytics.js` client and the development server. A visit counts only at `intervals.benbirt.io`, and not for automated browsers, Do Not Track or Global Privacy Control, so local runs and forks are not counted. Events go to a PostHog project shared with Ben's other sites, told apart by host.
+
+The events sent are `$pageview` and the four in `site/js/analytics_events.js`:
+
+- `workout_started` and `workout_finished`: `mode`, `minutes`, `steps`
+- `workout_saved`: `minutes`, `steps`
+- `prompt_sent`: `method`, `change`
+
+Titles, step names and requests to AI apps are never sent. The client removes the page title and everything after `#` from every event because both hold the workout; `//tests:analytics_test` checks this. PostHog adds browser details such as browser, OS, screen size, language, time zone and referrer.
 
 ## CI and infrastructure
 

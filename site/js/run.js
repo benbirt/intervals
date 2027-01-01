@@ -7,9 +7,9 @@ import { cues, playedSteps } from "./track.js";
 import { duration, formatTime } from "./workout.js";
 
 // Starts at once. Calls closed() when the user leaves the run, or again() when
-// they want another. Must be called during a tap, or the browser may refuse to
+// they want another, and finished() when the workout reaches its end. Must be called during a tap, or the browser may refuse to
 // play.
-export function run(steps, { title, pocket, closed, again }) {
+export function run(steps, { title, pocket, closed, again, finished }) {
   const played = playedSteps(steps);
   const end = duration(played);
   const view = $("#run");
@@ -89,6 +89,7 @@ export function run(steps, { title, pocket, closed, again }) {
     show("next", "");
     show("total", "");
     lock?.release();
+    finished();
     closing = setTimeout(silence, 4000); // leaves time for the closing sounds
   }
 

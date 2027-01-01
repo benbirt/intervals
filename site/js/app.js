@@ -1,6 +1,8 @@
 // The page: the list of workouts, the editor and starting a run. The address
 // holds the workout being edited, so a reload or a shared link brings it back.
 
+import { countVisits } from "./analytics.js";
+import { PRODUCTION_HOST, promptSent, workoutFinished, workoutSaved, workoutStarted } from "./analytics_events.js";
 import { $, el, strip, toast } from "./dom.js";
 import { editor } from "./editor.js";
 import { NAMES, nearestClipFor } from "./exercises.js";
@@ -9,12 +11,14 @@ import { run } from "./run.js";
 import { isPocket, remove, save, saved, setPocket } from "./store.js";
 import { duration, format, formatTime, fromFragment, fromPaste, parse, timeline, toFragment } from "./workout.js";
 
-const HOST = "intervals.benbirt.io";
 const STARTERS = [
   "Tabata; 8x(Burpees 0:20, Rest 0:10)",
   "Ski row carry; Warm up 3:00, 4x(Ski 1:00, Rest 0:30, Row 1:00, Rest 0:30, Farmers carry 0:45, Rest 1:00), Cool down 3:00",
   "Core; 3x(Plank 0:45, Dead bugs 0:45, Left side plank 0:30, Right side plank 0:30, Rest 1:00)",
 ];
+
+// Counts this visit; countEvent counts what happens in it.
+const countEvent = countVisits(PRODUCTION_HOST);
 
 let workout; // being edited; null on the list
 let running;
@@ -94,7 +98,7 @@ $("#paste").onsubmit = (event) => {
   const problem = $("#paste .problem");
   problem.hidden = true;
   try {
-    const w = fromPaste(box.value, HOST);
+    const w = fromPaste(box.value, PRODUCTION_HOST);
     box.value = "";
     open(w);
   } catch (e) {
@@ -108,16 +112,20 @@ $("#paste").onsubmit = (event) => {
 for (const form of document.querySelectorAll("form.ask")) {
   const prompt = () =>
     buildPrompt($("#guide").textContent, $("textarea", form).value.trim(), workout && linkFor(workout));
-  const ready = () => $("textarea", form).reportValidity();
+  const send = (method, how) => () => {
+    if (!$("textarea", form).reportValidity()) return;
+    how(prompt());
+    countEvent(promptSent(method, Boolean(workout)));
+  };
   form.onsubmit = (event) => event.preventDefault();
   const share = $("[value=share]", form);
   share.hidden = !navigator.share;
-  share.onclick = () => ready() && shareOut({ text: prompt() });
-  $("[value=copy]", form).onclick = () => ready() && copyOut(prompt(), "Prompt copied");
+  share.onclick = send("share", (text) => shareOut({ text }));
+  $("[value=copy]", form).onclick = send("copy", (text) => copyOut(text, "Prompt copied"));
 }
 
 // Links given to other apps always name the deployed site.
-const linkFor = (w) => `https://${HOST}/#${toFragment(w)}`;
+const linkFor = (w) => `https://${PRODUCTION_HOST}/#${toFragment(w)}`;
 
 const shareOut = (data) =>
   navigator.share(data).catch((e) => {
@@ -187,6 +195,7 @@ $("#save").onclick = () => {
   const id = save(history.state?.id, format(workout));
   history.replaceState({ id }, "");
   summarise();
+  countEvent(workoutSaved(timeline(workout)));
   toast("Saved on this phone");
 };
 
@@ -204,9 +213,13 @@ $("#list").onclick = () => {
 // ---- running
 
 function startRun() {
-  running = run(timeline(workout), {
+  const steps = timeline(workout);
+  const pocket = isPocket();
+  countEvent(workoutStarted(steps, pocket));
+  running = run(steps, {
     title: workout.title || "Workout",
-    pocket: isPocket(),
+    pocket,
+    finished: () => countEvent(workoutFinished(steps, pocket)),
     again: startRun,
     closed() {
       running = null;
