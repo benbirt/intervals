@@ -79,14 +79,11 @@
                aria-label="Workout title"
                maxlength="60"
                autocomplete="off">
+        <button id="share">Share</button>
       </header>
       <p id="summary"></p>
       <div id="shape"></div>
       <div id="items"></div>
-      <div class="row">
-        <button id="save">Save</button>
-        <button id="share">Share link</button>
-      </div>
       <details>
         <summary>Change it with an AI app</summary>
         <form class="ask">
@@ -114,7 +111,10 @@
           </label>
         </fieldset>
         <p id="mode-note"></p>
-        <button id="start" class="main">Start</button>
+        <div class="row">
+          <button id="save">Save</button>
+          <button id="start" class="main">Start</button>
+        </div>
       </div>
     </main>
     <div id="run" hidden>

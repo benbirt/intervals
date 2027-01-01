@@ -368,8 +368,14 @@ summary {
   color: var(--dust);
   font-size: 0.9rem;
 }
-#start {
+#dock .row > #start {
+  flex: 2;
+}
+#start,
+#save {
   min-height: 3.6rem;
+}
+#start {
   font-size: 1.3rem;
   font-weight: 900;
 }
