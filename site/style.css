@@ -1,0 +1,52 @@
+body {
+  font: 17px/1.45 system-ui;
+  background: #101418;
+  color: #eef;
+  max-width: 34rem;
+  margin: auto;
+  padding: 1rem;
+}
+h1 {
+  font-size: 1.2rem;
+}
+#step {
+  font-size: 3rem;
+  font-weight: 700;
+}
+#left {
+  font-size: 5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+fieldset {
+  border: 1px solid #456;
+  border-radius: 0.6rem;
+  margin: 0.8rem 0;
+}
+label {
+  display: block;
+  padding: 0.35rem 0;
+}
+button {
+  font: inherit;
+  padding: 0.8rem 1.1rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: #ffb020;
+  color: #111;
+  margin: 0.2rem 0.2rem 0.2rem 0;
+}
+button:disabled {
+  opacity: 0.4;
+}
+pre {
+  white-space: pre-wrap;
+  font-size: 0.8rem;
+  background: #0008;
+  padding: 0.6rem;
+  border-radius: 0.6rem;
+}
+[hidden] {
+  display: none;
+}

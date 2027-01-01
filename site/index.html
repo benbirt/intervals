@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Interval audio test</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+  <meta name="theme-color" content="#101418">
+  <h1>Interval audio test</h1>
+  <button id="install" hidden>Install</button>
+  <div id="step">–</div>
+  <div id="left">0</div>
+  <fieldset id="opts">
+    <legend>Play through</legend>
+    <label>
+      <input type="radio" name="mode" value="track" checked>
+      A: audio track
+    </label>
+    <label>
+      <input type="radio" name="mode" value="web">
+      B: Web Audio
+    </label>
+    <label>
+      Length
+      <select id="len">
+        <option value="600">10 minutes</option>
+        <option value="120">2 minutes</option>
+        <option value="2700">45 minutes</option>
+      </select>
+    </label>
+    <label>
+      <input type="checkbox" id="live" checked>
+      Also try live speech halfway through each step
+    </label>
+    <label>
+      <input type="checkbox" id="wake">
+      Keep the screen on
+    </label>
+  </fieldset>
+  <button id="start">Start</button><button id="pause" disabled>Pause</button><button id="stop" disabled>Stop</button><button id="copy">Copy log</button>
+  <pre id="log"></pre>
+  <p><small>Voice: Piper “alba”, trained on University of Edinburgh data (CC BY 4.0).</small></p>
+  <script type="module" src="js/app.js"></script>
+</html>
