@@ -1,194 +1,248 @@
-import { trackPlayer, webPlayer } from "./players.js";
-import { plan, RATE, render, STEP } from "./track.js";
+// The page: the list of workouts, the editor and starting a run. The address
+// holds the workout being edited, so a reload or a shared link brings it back.
 
-const $ = (id) => document.getElementById(id);
-const NAMES = {
-  ready: "Get ready",
-  ski: "Ski",
-  row: "Row",
-  pushups: "Push-ups",
-  squats: "Squats",
-  rest: "Rest",
-  done: "Done",
-};
-let player, steps, total, ticker, lock, run;
+import { $, el, strip, toast } from "./dom.js";
+import { editor } from "./editor.js";
+import { NAMES, nearestClipFor } from "./exercises.js";
+import { buildPrompt } from "./prompt.js";
+import { run } from "./run.js";
+import { isPocket, remove, save, saved, setPocket } from "./store.js";
+import { duration, format, formatTime, fromFragment, fromPaste, parse, timeline, toFragment } from "./workout.js";
 
-// ---- log: kept in localStorage so that it survives the page being killed
-const KEY = "interval-test-log";
-$("log").textContent = localStorage.getItem(KEY) ?? "";
-function log(text) {
-  const line = `${new Date().toLocaleTimeString("en-GB")} ${document.hidden ? "[hidden] " : ""}${text}\n`;
-  $("log").textContent = line + $("log").textContent;
-  localStorage.setItem(KEY, $("log").textContent.slice(0, 50000));
+const HOST = "intervals.benbirt.io";
+const STARTERS = [
+  "Tabata; 8x(Burpees 0:20, Rest 0:10)",
+  "Ski row carry; Warm up 3:00, 4x(Ski 1:00, Rest 0:30, Row 1:00, Rest 0:30, Farmers carry 0:45, Rest 1:00), Cool down 3:00",
+  "Core; 3x(Plank 0:45, Dead bugs 0:45, Left side plank 0:30, Right side plank 0:30, Rest 1:00)",
+];
+
+let workout; // being edited; null on the list
+let running;
+
+const urlOf = (w) => `${location.origin}${location.pathname}#${toFragment(w)}`;
+const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+// Opens a workout in the editor. id is its place in the saved list, if it has one.
+function open(w, id) {
+  history.pushState({ id }, "", urlOf(w));
+  route();
 }
 
-async function loadClips() {
-  const decoder = new OfflineAudioContext(1, 1, RATE); // decodes at RATE
-  const load = async (name) => {
-    const response = await fetch(`clips/${name}.mp3`);
-    if (!response.ok) throw new Error(`clips/${name}.mp3: HTTP ${response.status}`);
-    const buffer = await decoder.decodeAudioData(await response.arrayBuffer());
-    return [name, buffer.getChannelData(0)];
-  };
-  return Object.fromEntries(await Promise.all(Object.keys(NAMES).map(load)));
-}
-
-// ---- live speech: does it start, and how late?
-function speakLive(step) {
-  const u = new SpeechSynthesisUtterance(`Live speech. ${NAMES[step.clip]}, halfway.`),
-    asked = Date.now();
-  let started = false;
-  const r = run;
-  u.onstart = () => {
-    started = true;
-    r.liveOk++;
-    log(`live speech started after ${Date.now() - asked} ms`);
-  };
-  u.onerror = (e) => log(`live speech error: ${e.error}`);
-  r.liveAsked++;
-  speechSynthesis.speak(u);
-  setTimeout(() => {
-    if (!started) log("live speech had not started after 4 s");
-  }, 4000);
-}
-
-function tick() {
-  const now = Date.now(),
-    pos = player.position(),
-    r = run;
-  const gap = (now - r.lastTick) / 1000,
-    moved = pos - r.lastPos;
-  if (gap > 2.5) {
-    r.gaps++;
-    log(`page timer was late: ${gap.toFixed(1)} s between ticks`);
-  }
-  if (!player.paused()) {
-    r.behind += gap - moved;
-    r.worst = Math.max(r.worst, Math.abs(r.behind));
-    if (Math.abs(r.behind) - r.reported > 1) {
-      r.reported = Math.abs(r.behind);
-      log(`audio is ${r.behind.toFixed(1)} s behind the clock`);
+function route() {
+  workout = null;
+  let problem = "";
+  if (location.hash.length > 1) {
+    try {
+      workout = fromFragment(location.hash);
+    } catch (e) {
+      problem = `This link does not hold a workout that can be read. ${e.message}.`;
     }
   }
-  r.lastTick = now;
-  r.lastPos = pos;
-  const step = steps.findLast((s) => s.at <= pos);
-  $("step").textContent = pos >= total ? NAMES.done : NAMES[step.clip];
-  $("left").textContent = Math.max(0, Math.ceil(step.at + step.secs - pos));
-  if (
-    $("live").checked &&
-    !player.paused() &&
-    step.secs === STEP &&
-    !r.spoken.has(step.at) &&
-    pos >= step.at + 15 &&
-    pos < total
-  ) {
-    r.spoken.add(step.at);
-    speakLive(step);
-  }
-  if (pos >= total + 2) {
-    log("FINISHED");
-    stop();
-  }
+  $("#home").hidden = Boolean(workout);
+  $("#edit").hidden = !workout;
+  $("#problem").textContent = problem;
+  $("#problem").hidden = !problem;
+  if (workout) drawEdit();
+  else drawHome();
+  scrollTo(0, 0);
 }
 
-async function wakeLock() {
-  if (!$("wake").checked || document.hidden) return;
-  try {
-    lock = await navigator.wakeLock.request("screen");
-    log("screen lock held on");
-  } catch (e) {
-    log(`keep screen on failed: ${e.message}`);
-  }
-}
-function buttons(running) {
-  $("start").disabled = $("opts").disabled = running;
-  $("pause").disabled = $("stop").disabled = !running;
-}
-async function resume() {
-  await player.play();
-  $("pause").textContent = "Pause";
-}
-async function pause() {
-  await player.pause();
-  $("pause").textContent = "Resume";
-}
+// ---- the list
 
-async function start() {
-  buttons(true);
-  const mode = document.querySelector("[name=mode]:checked").value;
-  total = Number($("len").value);
-  steps = plan(total);
-  // made inside the tap, before any await, so that it is allowed to play
-  const ctx = mode === "web" ? new AudioContext({ sampleRate: RATE }) : null;
+function card(text, id) {
+  let w;
   try {
-    const began = performance.now(),
-      pcm = render(steps, total, await loadClips());
-    log(
-      `START ${mode}, ${total / 60} min; built ${(pcm.byteLength / 1e6).toFixed(0)} MB in ${Math.round(performance.now() - began)} ms`,
-    );
-    player = ctx ? webPlayer(pcm, ctx, log) : trackPlayer(pcm, log);
-    await resume();
-  } catch (e) {
-    log(`could not start: ${e.message}`);
-    (player ?? ctx)?.close();
-    player = null;
-    buttons(false);
-    return;
+    w = parse(text);
+  } catch {
+    return null;
   }
-  run = {
-    lastTick: Date.now(),
-    lastPos: player.position(),
-    behind: 0,
-    worst: 0,
-    reported: 0,
-    gaps: 0,
-    liveAsked: 0,
-    liveOk: 0,
-    spoken: new Set(),
-  };
-  ticker = setInterval(tick, 500);
-  wakeLock();
-  if ("mediaSession" in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: "Interval audio test",
-      artist: mode,
-      artwork: [{ src: "icon-512.png", sizes: "512x512" }],
-    });
-    navigator.mediaSession.setActionHandler("play", resume);
-    navigator.mediaSession.setActionHandler("pause", pause);
-  }
-}
-function stop() {
-  clearInterval(ticker);
-  player.close();
-  player = null;
-  speechSynthesis.cancel();
-  lock?.release();
-  lock = null;
-  log(
-    `SUMMARY: worst audio drift ${run.worst.toFixed(1)} s, late timers ${run.gaps}, live speech ${run.liveOk}/${run.liveAsked}`,
+  const steps = timeline(w);
+  const title = w.title || "Untitled";
+  const openIt = el(
+    "button",
+    { class: "open", onclick: () => open(w, id) },
+    el("strong", {}, title),
+    el("span", {}, `${formatTime(duration(steps))} · ${plural(steps.length, "step")}`),
+    strip(steps),
   );
-  $("pause").textContent = "Pause";
-  buttons(false);
+  const cut = () => {
+    const undo = remove(id);
+    drawHome();
+    toast(`Deleted “${title}”`, { label: "Undo", run: () => (undo(), drawHome()) });
+  };
+  return el(
+    "li",
+    { class: "card" },
+    openIt,
+    id && el("button", { class: "cut", "aria-label": `Delete ${title}`, onclick: cut }, "✕"),
+  );
 }
 
-$("start").onclick = start;
-$("stop").onclick = stop;
-$("pause").onclick = () => (player.paused() ? resume() : pause());
-$("copy").onclick = () => navigator.clipboard.writeText($("log").textContent);
-document.addEventListener("visibilitychange", () => {
-  if (!player) return;
-  log(document.hidden ? "page hidden or phone locked" : "page visible again");
-  wakeLock();
-});
-let installEvent;
-addEventListener("beforeinstallprompt", (e) => {
-  e.preventDefault();
-  installEvent = e;
-  $("install").hidden = false;
-});
-$("install").onclick = () => {
-  installEvent.prompt();
-  $("install").hidden = true;
+function drawHome() {
+  document.title = "Intervals";
+  const mine = saved();
+  $("#saved").replaceChildren(...mine.map((w) => card(w.text, w.id)).filter(Boolean));
+  $("#none").hidden = mine.length > 0;
+  $("#starters").replaceChildren(...STARTERS.map((text) => card(text)));
+}
+
+$("#new").onclick = () => open(parse("3x(Work 1:00, Rest 0:30)"));
+
+$("#paste").onsubmit = (event) => {
+  event.preventDefault();
+  const box = $("#paste textarea");
+  const problem = $("#paste .problem");
+  problem.hidden = true;
+  try {
+    const w = fromPaste(box.value, HOST);
+    box.value = "";
+    open(w);
+  } catch (e) {
+    problem.textContent = `${e.message}.`;
+    problem.hidden = false;
+  }
 };
+
+// ---- asking an AI app
+
+for (const form of document.querySelectorAll("form.ask")) {
+  const prompt = () =>
+    buildPrompt($("#guide").textContent, $("textarea", form).value.trim(), workout && linkFor(workout));
+  const ready = () => $("textarea", form).reportValidity();
+  form.onsubmit = (event) => event.preventDefault();
+  const share = $("[value=share]", form);
+  share.hidden = !navigator.share;
+  share.onclick = () => ready() && shareOut({ text: prompt() });
+  $("[value=copy]", form).onclick = () => ready() && copyOut(prompt(), "Prompt copied");
+}
+
+// Links given to other apps always name the deployed site.
+const linkFor = (w) => `https://${HOST}/#${toFragment(w)}`;
+
+const shareOut = (data) =>
+  navigator.share(data).catch((e) => {
+    if (e.name !== "AbortError") toast("Sharing did not work");
+  });
+
+const copyOut = (text, done) =>
+  navigator.clipboard.writeText(text).then(
+    () => toast(done),
+    () => toast("Copying did not work"),
+  );
+
+// ---- the editor
+
+function drawEdit() {
+  const title = $("#title");
+  title.value = workout.title;
+  title.oninput = () => {
+    workout.title = title.value;
+    changed();
+  };
+  editor($("#items"), workout, changed);
+  summarise();
+}
+
+function changed() {
+  history.replaceState(history.state, "", urlOf(workout));
+  summarise();
+}
+
+const savedCopy = () => saved().find((w) => w.id === history.state?.id);
+
+function summarise() {
+  document.title = `${workout.title || "Untitled"} – Intervals`;
+  let steps = [];
+  let problem = "";
+  try {
+    steps = timeline(workout);
+    if (!steps.length) problem = "Add a step to start";
+  } catch (e) {
+    problem = e.message;
+  }
+  $("#summary").textContent = problem || `${formatTime(duration(steps))} · ${plural(steps.length, "step")}`;
+  $("#shape").replaceChildren(strip(steps));
+  $("#start").disabled = $("#save").disabled = $("#share").disabled = Boolean(problem);
+
+  const copy = savedCopy();
+  $("#save").textContent = !copy ? "Save" : copy.text === format(workout) ? "Saved" : "Save changes";
+
+  const pocket = isPocket();
+  for (const input of document.querySelectorAll("[name=mode]")) input.checked = (input.value === "pocket") === pocket;
+  const silent = [...new Set(steps.map((s) => s.name).filter((n) => !nearestClipFor(n)))];
+  $("#mode-note").textContent = !pocket
+    ? "Keeps the screen on and plays over your music."
+    : "Keeps going with the phone locked, but stops your music." +
+      (silent.length ? ` Only beeps, without the name, for ${silent.map((n) => `“${n}”`).join(", ")}.` : "");
+}
+
+for (const input of document.querySelectorAll("[name=mode]")) {
+  input.onchange = () => {
+    setPocket(input.value === "pocket");
+    summarise();
+  };
+}
+
+$("#save").onclick = () => {
+  const id = save(history.state?.id, format(workout));
+  history.replaceState({ id }, "");
+  summarise();
+  toast("Saved on this phone");
+};
+
+$("#share").onclick = () => {
+  const url = linkFor(workout);
+  if (navigator.share) shareOut({ title: workout.title || "Workout", url });
+  else copyOut(url, "Link copied");
+};
+
+$("#list").onclick = () => {
+  history.pushState(null, "", location.pathname);
+  route();
+};
+
+// ---- running
+
+function startRun() {
+  running = run(timeline(workout), {
+    title: workout.title || "Workout",
+    pocket: isPocket(),
+    again: startRun,
+    closed() {
+      running = null;
+      if (history.state?.run) history.back();
+    },
+  });
+}
+
+$("#start").onclick = () => {
+  history.pushState({ ...history.state, run: true }, "");
+  startRun();
+};
+
+addEventListener("popstate", () => {
+  if (running?.isOver())
+    running.ask(); // closes it
+  else if (running) {
+    history.pushState({ ...history.state, run: true }, "");
+    running.ask();
+  } else route();
+});
+
+// ---- the page
+
+$("#exercises").append(...NAMES.map((value) => el("option", { value })));
+
+let install;
+addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  install = event;
+  $("#install").hidden = false;
+});
+$("#install").onclick = () => install.prompt();
+addEventListener("appinstalled", () => ($("#install").hidden = true));
+
+// A workout that was running when the page was reloaded is over.
+if (history.state?.run) history.replaceState({ id: history.state.id }, "");
+route();
+navigator.serviceWorker?.register("sw.js");

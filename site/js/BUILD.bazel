@@ -3,18 +3,81 @@
 
 load("@aspect_rules_js//js:defs.bzl", "js_library")
 
-# The workout's steps and its audio, as samples and as a WAV file.
+# Workouts, their text form and links.
+js_library(
+    name = "workout",
+    srcs = ["workout.js"],
+    visibility = ["//tests:__pkg__"],
+)
+
+# The step names that have a recorded clip.
+js_library(
+    name = "exercises",
+    srcs = ["exercises.js"],
+    visibility = [
+        "//tests:__pkg__",
+        "//tools/sounds:__pkg__",
+    ],
+)
+
+# When each sound starts, and a workout as one MP3 file.
 js_library(
     name = "track",
     srcs = ["track.js"],
     visibility = ["//tests:__pkg__"],
+    deps = [
+        ":exercises",
+        ":workout",
+    ],
 )
 
-# The two ways of playing the audio.
+# The two ways of playing a workout.
 js_library(
     name = "players",
     srcs = ["players.js"],
     deps = [":track"],
+)
+
+# The text given to an AI app.
+js_library(
+    name = "prompt",
+    srcs = ["prompt.js"],
+    visibility = ["//tests:__pkg__"],
+)
+
+# Saved workouts and settings.
+js_library(
+    name = "store",
+    srcs = ["store.js"],
+)
+
+# Helpers for building the page.
+js_library(
+    name = "dom",
+    srcs = ["dom.js"],
+)
+
+# The workout editor.
+js_library(
+    name = "editor",
+    srcs = ["editor.js"],
+    deps = [
+        ":dom",
+        ":workout",
+    ],
+)
+
+# The full-screen countdown.
+js_library(
+    name = "run",
+    srcs = ["run.js"],
+    deps = [
+        ":dom",
+        ":exercises",
+        ":players",
+        ":track",
+        ":workout",
+    ],
 )
 
 # The page.
@@ -23,7 +86,12 @@ js_library(
     srcs = ["app.js"],
     visibility = ["//:__pkg__"],
     deps = [
-        ":players",
-        ":track",
+        ":dom",
+        ":editor",
+        ":exercises",
+        ":prompt",
+        ":run",
+        ":store",
+        ":workout",
     ],
 )

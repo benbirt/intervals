@@ -1,11 +1,33 @@
+load("@aspect_rules_js//js:defs.bzl", "js_library")
+
+# The recorded step names and the beeps, written by //tools/sounds.
+js_library(
+    name = "sounds",
+    srcs = glob(["sounds/*.mp3"]),
+    visibility = [
+        "//:__pkg__",
+        "//tests:__pkg__",
+    ],
+)
+
 filegroup(
     name = "static",
     srcs = [
-        "icon-192.png",
+        "icon.svg",
         "icon-512.png",
-        "index.html",
+        "llms.txt",
         "manifest.webmanifest",
         "style.css",
-    ] + glob(["clips/*.mp3"]),
+    ],
+    visibility = ["//:__pkg__"],
+)
+
+# The files that //tools/build fills in.
+filegroup(
+    name = "templates",
+    srcs = [
+        "index.html",
+        "sw.js",
+    ],
     visibility = ["//:__pkg__"],
 )

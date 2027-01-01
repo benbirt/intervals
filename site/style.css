@@ -1,52 +1,543 @@
-body {
-  font: 17px/1.45 system-ui;
-  background: #101418;
-  color: #eef;
-  max-width: 34rem;
-  margin: auto;
-  padding: 1rem;
+/* A gym floor: black rubber with coloured flecks, and kinds of step in the
+   colours of competition weight plates. */
+:root {
+  color-scheme: dark;
+  --floor: #232427;
+  --mat: #303236;
+  --line: #55585f;
+  --chalk: #f6f5f2;
+  --dust: #b9bbc0;
+  --red: #c9252d;
+  --blue: #1f5fb8;
+  --yellow: #f4bd16;
+  --green: #1c7d47;
+  font:
+    500 17px/1.4 system-ui,
+    sans-serif;
 }
-h1 {
-  font-size: 1.2rem;
-}
-#step {
-  font-size: 3rem;
-  font-weight: 700;
-}
-#left {
-  font-size: 5rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-fieldset {
-  border: 1px solid #456;
-  border-radius: 0.6rem;
-  margin: 0.8rem 0;
-}
-label {
-  display: block;
-  padding: 0.35rem 0;
-}
-button {
-  font: inherit;
-  padding: 0.8rem 1.1rem;
-  border: 0;
-  border-radius: 0.6rem;
-  background: #ffb020;
-  color: #111;
-  margin: 0.2rem 0.2rem 0.2rem 0;
-}
-button:disabled {
-  opacity: 0.4;
-}
-pre {
-  white-space: pre-wrap;
-  font-size: 0.8rem;
-  background: #0008;
-  padding: 0.6rem;
-  border-radius: 0.6rem;
+* {
+  box-sizing: border-box;
 }
 [hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  color: var(--chalk);
+  background-color: var(--floor);
+  background-image:
+    radial-gradient(circle at 20% 30%, #c9252d99 0 1.5px, transparent 2px),
+    radial-gradient(circle at 70% 15%, #4d8de699 0 1.5px, transparent 2px),
+    radial-gradient(circle at 45% 75%, #f4bd1680 0 1.2px, transparent 1.7px),
+    radial-gradient(circle at 85% 60%, #f6f5f266 0 1px, transparent 1.5px);
+  background-size:
+    97px 83px,
+    113px 127px,
+    139px 101px,
+    71px 89px;
+}
+main {
+  max-width: 34rem;
+  margin: auto;
+  padding: calc(1rem + env(safe-area-inset-top)) 1rem 2rem;
+}
+main > header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+h1 {
+  flex: 1;
+  margin: 0;
+  font-size: 2.2rem;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+h2 {
+  margin: 2.2rem 0 0.7rem;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+section:first-of-type h2 {
+  margin-top: 0;
+}
+a {
+  color: inherit;
+}
+
+/* ---- controls */
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  min-height: 2.9rem;
+  padding: 0.4rem 1.1rem;
+  border: 2px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--mat);
+  font-weight: 700;
+  touch-action: manipulation;
+}
+button:active {
+  background: var(--line);
+}
+button:disabled {
+  opacity: 0.45;
+}
+button.main {
+  border-color: var(--chalk);
+  background: var(--chalk);
+  color: var(--floor);
+}
+button.main:active {
+  background: var(--dust);
+}
+:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
+}
+input,
+textarea {
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  border: 2px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--floor);
+}
+::placeholder {
+  color: #9a9da4;
+}
+.row {
+  display: flex;
+  gap: 0.6rem;
+}
+.row > button {
+  flex: 1;
+}
+form label {
+  display: block;
+  margin-bottom: 0.5rem;
+}
+form .row,
+form > button {
+  margin-top: 0.5rem;
+}
+#paste {
+  margin-top: 1.4rem;
+}
+.problem {
+  padding: 0.6rem 0.8rem;
+  border-left: 0.4rem solid var(--yellow);
+  background: var(--mat);
+}
+
+/* ---- the list */
+.cards:empty {
+  display: none !important;
+}
+#new {
+  width: 100%;
+}
+ul.cards {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0 0 0.8rem;
+  padding: 0;
+  list-style: none;
+}
+.card {
+  display: flex;
+  border-radius: 0.5rem;
+  background: var(--mat);
+}
+.card button {
+  border: 0;
+  background: none;
+}
+.card .open {
+  flex: 1;
+  min-width: 0;
+  padding: 0.8rem;
+  text-align: left;
+}
+.card strong {
+  display: block;
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+.card span {
+  color: var(--dust);
+  font-weight: 500;
+}
+.card .cut {
+  color: var(--dust);
+}
+
+/* ---- a workout's shape */
+.strip {
+  display: flex;
+  gap: 1px;
+  height: 0.9rem;
+  margin-top: 0.5rem;
+  overflow: hidden;
+  border-radius: 0.2rem;
+}
+.strip i {
+  flex-basis: 0;
+  background: var(--red);
+}
+.strip .rest {
+  background: var(--blue);
+}
+.strip .prepare {
+  background: var(--yellow);
+}
+.strip .cool {
+  background: var(--green);
+}
+
+/* ---- the editor */
+#edit {
+  padding-bottom: 14rem;
+}
+#title {
+  min-width: 0;
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+#summary {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+#items {
+  margin: 1.2rem 0;
+}
+ol.items {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.step {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  border-left: 0.6rem solid var(--red);
+  border-radius: 0.4rem;
+  background: var(--mat);
+}
+.step.rest {
+  border-color: var(--blue);
+}
+.step.prepare {
+  border-color: var(--yellow);
+}
+.step.cool {
+  border-color: var(--green);
+}
+.step .name {
+  font-weight: 700;
+}
+.step .tools {
+  order: 1;
+}
+.stepper {
+  display: flex;
+  align-items: center;
+}
+.stepper input {
+  width: 4.2rem;
+  padding: 0.5rem 0.1rem;
+  border-width: 2px 0;
+  border-radius: 0;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.stepper button {
+  width: 2.7rem;
+  padding: 0;
+  font-size: 1.3rem;
+}
+.stepper button:first-child {
+  border-radius: 0.5rem 0 0 0.5rem;
+}
+.stepper button:last-child {
+  border-radius: 0 0.5rem 0.5rem 0;
+}
+.tools {
+  display: flex;
+  justify-content: flex-end;
+}
+.tools button {
+  width: 2.2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dust);
+}
+.block {
+  padding: 0.6rem;
+  border: 2px solid var(--line);
+  border-radius: 0.6rem;
+}
+.block > .head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+  font-weight: 700;
+}
+.block > .head .stepper input {
+  width: 2.8rem;
+}
+.block > .head .tools {
+  margin-left: auto;
+}
+.adders {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+.adders button {
+  flex: 1;
+  border-style: dashed;
+  background: none;
+}
+details {
+  margin-top: 1.2rem;
+}
+summary {
+  padding: 0.5rem 0;
+  font-weight: 700;
+  cursor: pointer;
+}
+#dock {
+  position: fixed;
+  inset: auto 0 0;
+  display: grid;
+  gap: 0.5rem;
+  max-width: 34rem;
+  margin: auto;
+  padding: 0.8rem 1rem calc(0.8rem + env(safe-area-inset-bottom));
+  border-top: 2px solid var(--line);
+  background: var(--floor);
+}
+#dock fieldset {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+#dock legend {
+  position: absolute;
+  clip-path: inset(50%);
+}
+#dock label {
+  flex: 1;
+  padding: 0.5rem;
+  border: 2px solid var(--line);
+  border-radius: 0.5rem;
+  font-weight: 700;
+  text-align: center;
+}
+#dock label:has(:checked) {
+  border-color: var(--chalk);
+  background: var(--mat);
+}
+#dock label:has(:focus-visible) {
+  outline: 3px solid var(--yellow);
+}
+#dock input {
+  position: absolute;
+  width: 1px;
+  opacity: 0;
+}
+#mode-note {
+  margin: 0;
+  color: var(--dust);
+  font-size: 0.9rem;
+}
+#start {
+  min-height: 3.6rem;
+  font-size: 1.3rem;
+  font-weight: 900;
+}
+
+/* ---- running: the plate colour drains from the top as the step runs out */
+#run {
+  --plate: var(--red);
+  --ink: #fff;
+  --left: 1;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  padding: calc(1rem + env(safe-area-inset-top)) 1.2rem calc(1rem + env(safe-area-inset-bottom));
+  color: var(--ink);
+  background: color-mix(in srgb, var(--plate) 72%, #000);
+}
+#run::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--plate);
+  transform: scaleY(var(--left));
+  transform-origin: bottom;
+}
+#run.rest {
+  --plate: var(--blue);
+}
+#run.prepare {
+  --plate: var(--yellow);
+  --ink: #1b1b1b;
+}
+#run.cool,
+#run.done {
+  --plate: var(--green);
+}
+#run .top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 1.25rem;
+  font-weight: 800;
+}
+#run .middle {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+}
+#run h1 {
+  flex: none;
+  font-size: clamp(2.4rem, 13vw, 5rem);
+  overflow-wrap: anywhere;
+}
+#run [data-run="left"] {
+  font-size: min(46vw, 38vh);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+#run [data-run="left"]:has(+ *) {
+  white-space: nowrap;
+}
+#run [data-run="next"] {
+  margin: 0.5rem 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+#run [data-run="total"] {
+  min-height: 1.4em;
+  margin: 0.4rem 0 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+#run .strip {
+  height: 1.2rem;
+  padding: 2px;
+  background: #1b1b1b;
+}
+#run .strip .past {
+  opacity: 0.25;
+}
+#run button {
+  border-color: var(--ink);
+  background: none;
+  color: var(--ink);
+}
+#run .controls {
+  display: flex;
+  gap: 0.6rem;
+}
+#run .controls button {
+  min-height: 4.2rem;
+  flex: 1;
+  font-size: 1.4rem;
+}
+#run .controls [data-run="pause"],
+#run .controls [data-run="again"] {
+  flex: 2;
+  background: var(--ink);
+  color: var(--plate);
+}
+#run [data-run="again"],
+#run.done .controls > :not([data-run="again"]) {
   display: none;
+}
+#run.done [data-run="again"] {
+  display: block;
+}
+#run.paused [data-run="left"] {
+  opacity: 0.55;
+}
+@media (orientation: landscape) and (max-height: 32rem) {
+  #run [data-run="left"] {
+    font-size: 34vh;
+  }
+  #run h1 {
+    font-size: 2.4rem;
+  }
+  #run .controls button {
+    min-height: 2.9rem;
+  }
+}
+
+dialog {
+  width: min(22rem, 90vw);
+  border: 2px solid var(--line);
+  border-radius: 0.6rem;
+  background: var(--floor);
+  color: var(--chalk);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+dialog::backdrop {
+  background: #000a;
+}
+#toast {
+  position: fixed;
+  inset: calc(1rem + env(safe-area-inset-top)) 1rem auto;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 32rem;
+  margin: auto;
+  padding: 0.6rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--chalk);
+  color: var(--floor);
+  font-weight: 700;
+}
+#toast button {
+  border: 0;
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+}
+footer {
+  margin-top: 2.5rem;
+  color: var(--dust);
+  font-size: 0.9rem;
+}
+#guide {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-size: 0.8rem;
 }

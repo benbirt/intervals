@@ -1,45 +1,152 @@
 <!DOCTYPE html>
-<html lang="en">
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Interval audio test</title>
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css">
-  <meta name="theme-color" content="#101418">
-  <h1>Interval audio test</h1>
-  <button id="install" hidden>Install</button>
-  <div id="step">–</div>
-  <div id="left">0</div>
-  <fieldset id="opts">
-    <legend>Play through</legend>
-    <label>
-      <input type="radio" name="mode" value="track" checked>
-      A: audio track
-    </label>
-    <label>
-      <input type="radio" name="mode" value="web">
-      B: Web Audio
-    </label>
-    <label>
-      Length
-      <select id="len">
-        <option value="600">10 minutes</option>
-        <option value="120">2 minutes</option>
-        <option value="2700">45 minutes</option>
-      </select>
-    </label>
-    <label>
-      <input type="checkbox" id="live" checked>
-      Also try live speech halfway through each step
-    </label>
-    <label>
-      <input type="checkbox" id="wake">
-      Keep the screen on
-    </label>
-  </fieldset>
-  <button id="start">Start</button><button id="pause" disabled>Pause</button><button id="stop" disabled>Stop</button><button id="copy">Copy log</button>
-  <pre id="log"></pre>
-  <p><small>Voice: Piper “alba”, trained on University of Edinburgh data (CC BY 4.0).</small></p>
-  <script type="module" src="js/app.js"></script>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Intervals</title>
+    <meta name="description"
+          content="An interval timer for gym workouts. A workout is written in the link itself, so people and AI agents can make one by writing a link: see /llms.txt.">
+    <meta name="theme-color" content="#232427">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" href="icon.svg">
+    <link rel="alternate"
+          type="text/plain"
+          href="llms.txt"
+          title="Guide for AI agents">
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <main id="home">
+      <header>
+        <h1>Intervals</h1>
+        <button id="install" hidden>Install</button>
+      </header>
+      <p id="problem" class="problem" hidden></p>
+      <section>
+        <h2>My workouts</h2>
+        <ul id="saved" class="cards">
+        </ul>
+        <p id="none">Workouts you save stay on this phone and appear here.</p>
+        <button id="new" class="main">New workout</button>
+      </section>
+      <section>
+        <h2>Ask an AI app</h2>
+        <form class="ask">
+          <label for="request">Describe the workout. Your AI app answers with a link that opens it here, ready to edit.</label>
+          <textarea id="request"
+                    rows="3"
+                    required
+                    placeholder="30 minutes with a ski erg, a rower and kettlebells, hard but no jumping"></textarea>
+          <div class="row">
+            <button type="button" value="share" class="main">Share prompt</button>
+            <button type="button" value="copy">Copy prompt</button>
+          </div>
+        </form>
+        <form id="paste">
+          <label for="answer">If the link does not open, paste the answer.</label>
+          <textarea id="answer"
+                    rows="2"
+                    required
+                    placeholder="https://intervals.benbirt.io/#…"></textarea>
+          <p class="problem" hidden></p>
+          <button>Open answer</button>
+        </form>
+      </section>
+      <section>
+        <h2>Starters</h2>
+        <ul id="starters" class="cards">
+        </ul>
+      </section>
+      <footer>
+        <details>
+          <summary>For AI agents: how to make a workout link</summary>
+          <pre id="guide">{{guide}}</pre>
+        </details>
+        <p>Workouts stay in your links and on your phone. Nothing is sent to a server.</p>
+        <p>
+          Voice: Piper “alba”, trained on
+          <a href="https://datashare.ed.ac.uk/handle/10283/3270">University of Edinburgh data</a>
+          (CC BY 4.0). <a href="https://github.com/benbirt/intervals">Code</a>.
+        </p>
+      </footer>
+    </main>
+    <main id="edit" hidden>
+      <header>
+        <button id="list" aria-label="My workouts">←</button>
+        <input id="title"
+               placeholder="Untitled workout"
+               aria-label="Workout title"
+               maxlength="60"
+               autocomplete="off">
+      </header>
+      <p id="summary"></p>
+      <div id="shape"></div>
+      <div id="items"></div>
+      <div class="row">
+        <button id="save">Save</button>
+        <button id="share">Share link</button>
+      </div>
+      <details>
+        <summary>Change it with an AI app</summary>
+        <form class="ask">
+          <label for="change">What should change?</label>
+          <textarea id="change"
+                    rows="2"
+                    required
+                    placeholder="Make it 10 minutes shorter and swap rowing for the bike"></textarea>
+          <div class="row">
+            <button type="button" value="share" class="main">Share prompt</button>
+            <button type="button" value="copy">Copy prompt</button>
+          </div>
+        </form>
+      </details>
+      <div id="dock">
+        <fieldset>
+          <legend>While it runs</legend>
+          <label>
+            <input type="radio" name="mode" value="screen">
+            Screen on
+          </label>
+          <label>
+            <input type="radio" name="mode" value="pocket">
+            Pocket
+          </label>
+        </fieldset>
+        <p id="mode-note"></p>
+        <button id="start" class="main">Start</button>
+      </div>
+    </main>
+    <div id="run" hidden>
+      <div class="top">
+        <span data-run="round"></span>
+        <button data-run="close" aria-label="End workout">✕</button>
+      </div>
+      <div class="middle">
+        <h1 data-run="name"></h1>
+        <div data-run="left" role="timer"></div>
+        <p data-run="next"></p>
+      </div>
+      <div data-run="strip"></div>
+      <p data-run="total"></p>
+      <div class="controls">
+        <button data-run="back" aria-label="Previous step">⏮</button>
+        <button data-run="pause">Pause</button>
+        <button data-run="skip" aria-label="Next step">⏭</button>
+        <button data-run="again">Again</button>
+      </div>
+    </div>
+    <dialog id="ending">
+      <form method="dialog">
+        <p>End this workout?</p>
+        <div class="row">
+          <button value="end" type="button">End</button>
+          <button value="stay" class="main">Keep going</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+    <datalist id="exercises"></datalist>
+    <script type="module" src="js/app.js"></script>
+  </body>
 </html>
