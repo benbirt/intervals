@@ -24,6 +24,19 @@ js_test(
 )
 
 js_test(
+    name = "analytics_test",
+    size = "small",
+    data = [
+        "analytics.test.js",
+        "//:package_json",
+        "//:public",
+        "//site/js:analytics_events",
+        "//site/js:workout",
+    ],
+    entry_point = "analytics.test.js",
+)
+
+js_test(
     name = "site_test",
     size = "small",
     data = [

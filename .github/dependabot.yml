@@ -5,6 +5,14 @@
 # of which scheduled-bazel-updates.yml in benbirt/github-infra advances.
 version: 2
 updates:
+  # posthog-js for the site.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+
   - package-ecosystem: github-actions
     directory: /
     schedule:
