@@ -1,6 +1,5 @@
 load("@aspect_rules_js//js:defs.bzl", "js_binary")
 
-# Records site/sounds/. See sounds.js.
 js_binary(
     name = "sounds",
     data = [

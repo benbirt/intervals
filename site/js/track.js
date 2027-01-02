@@ -1,26 +1,21 @@
-// What a workout sounds like: when each sound starts, and the whole workout as
-// one MP3 file, which a phone keeps playing while it is locked.
-//
-// Every file in site/sounds/ is made of MP3 frames of one size that do not
-// depend on each other (//tools/sounds encodes them so). The MP3 file is
-// therefore built by copying frames, with silence between the sounds.
+// Cue scheduling and raw MP3 assembly for Pocket mode.
+// Every file in site/sounds/ uses fixed-size, independent MP3 frames (encoded by
+// //tools/sounds), so a full track can be built by copying frames over silence.
 
 import { clipFor, nearestClipFor } from "./exercises.js";
 import { duration } from "./workout.js";
 
-export const LEAD_IN = 10; // seconds of "Get ready" before the first step
-const TAIL = 4; // seconds after the last step, for the closing sounds
+export const LEAD_IN = 10; // seconds of lead-in before the first step
+const TAIL = 4; // seconds after the last step for finish/complete clips
 export const FRAME_BYTES = 144;
 export const FRAME_SECS = 576 / 24000;
 
-// The steps as they are played, starting with the lead-in.
 export function playedSteps(steps) {
   const ready = { name: "Get ready", secs: LEAD_IN, at: 0, kind: "prepare", round: null };
   return [ready, ...steps.map((s) => ({ ...s, at: s.at + LEAD_IN }))];
 }
 
-// The sounds in order: { at, file }, where file names one in site/sounds/.
-// In pocket mode there is no live speech for the names without a clip.
+// Pocket mode uses nearestClipFor because speechSynthesis is unavailable when locked.
 export function cues(played, pocket) {
   const list = [];
   for (const { name, at, secs } of played) {
@@ -36,9 +31,8 @@ export function cues(played, pocket) {
 
 export const filesOf = (list) => [...new Set(list.map((c) => c.file))];
 
-// The workout as the bytes of an MP3 file. files maps a name to a file's bytes
-// and must include "silence", which is one frame long. Where sounds overlap,
-// the later one wins.
+// files must map each cue name to its MP3 bytes, plus a single-frame "silence".
+// Overlapping cues overwrite earlier frames.
 export function mp3(list, played, files) {
   const frames = Math.ceil((duration(played) + TAIL) / FRAME_SECS);
   const bytes = new Uint8Array(frames * FRAME_BYTES);

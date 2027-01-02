@@ -4,11 +4,8 @@ load("@aspect_rules_ts//ts:defs.bzl", "ts_config")
 load("@bazel_lib//lib:copy_to_directory.bzl", "copy_to_directory")
 load("@npm//:defs.bzl", "npm_link_all_packages")
 
-# Links pnpm-lock.yaml packages: posthog-js for //site/js:posthog and
-# //site:posthog_licence, and TypeScript and @types/node for //posthog.
 npm_link_all_packages(name = "node_modules")
 
-# Query builders for posthog/insights.ts, from benbirt/posthog.
 npm_link_package(
     name = "node_modules/@benbirt/posthog-dashboard",
     src = "@posthog//dashboard:pkg",
@@ -21,7 +18,7 @@ ts_config(
     visibility = ["//posthog:__pkg__"],
 )
 
-# Marks the JavaScript as ES modules for Node.
+# Exposes "type": "module" for Node targets.
 js_library(
     name = "package_json",
     srcs = ["package.json"],
@@ -32,7 +29,6 @@ js_library(
     ],
 )
 
-# The page's module and every module it imports.
 js_info_files(
     name = "scripts",
     srcs = ["//site/js:app"],
@@ -48,13 +44,11 @@ copy_to_directory(
         "//site:templates",
         "//site/js:posthog",
     ],
-    # flip7-scorecard's analytics.js sits in site/js there too.
+    # Matches flip7_scorecard's site/js/analytics.js layout.
     include_external_repositories = ["flip7_scorecard*"],
     root_paths = ["site"],
 )
 
-# index.html with the guide for agents in it, and sw.js with the files to keep
-# offline.
 js_run_binary(
     name = "filled",
     srcs = [":sources"],
@@ -70,7 +64,7 @@ js_run_binary(
     tool = "//tools/build",
 )
 
-# The site as GitHub Pages serves it: bazel build //:public, then bazel-bin/public.
+# Deployable site output (bazel-bin/public).
 copy_to_directory(
     name = "public",
     srcs = [
@@ -89,7 +83,7 @@ copy_to_directory(
     visibility = ["//tests:__pkg__"],
 )
 
-# Serves the site at http://localhost:8080/: bazel run //:serve
+# Serves //:public at http://localhost:8080/.
 js_binary(
     name = "serve",
     args = ["--root=public"],

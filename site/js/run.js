@@ -1,14 +1,10 @@
-// Running a workout: the full-screen countdown, its sounds and its controls.
-
 import { $, el, strip, toast } from "./dom.js";
 import { clipFor } from "./exercises.js";
 import { pocketPlayer, screenPlayer } from "./players.js";
 import { cues, playedSteps } from "./track.js";
 import { duration, formatTime } from "./workout.js";
 
-// Starts at once. Calls closed() when the user leaves the run, or again() when
-// they want another, and finished() when the workout reaches its end. Must be called during a tap, or the browser may refuse to
-// play.
+// Must be called inside a user gesture or the browser may block audio playback.
 export function run(steps, { title, pocket, closed, again, finished }) {
   const played = playedSteps(steps);
   const end = duration(played);
@@ -17,11 +13,11 @@ export function run(steps, { title, pocket, closed, again, finished }) {
   const control = (name, onclick) => ($(`button[data-run=${name}]`, view).onclick = onclick);
   let player, ticker, lock, closing;
   let current = -1;
-  let over = false; // the workout has finished or been ended
+  let over = false;
 
   const ctx = pocket ? null : new AudioContext();
   const live = pocket ? [] : played.filter((s) => !clipFor(s.name));
-  // The first use of speech takes a second or so to start, so use it now.
+  // Prime speechSynthesis; the first utterance has a ~1s cold-start delay.
   if (live.length) speak(" ", 0);
 
   function speak(text, volume = 1) {
@@ -99,7 +95,7 @@ export function run(steps, { title, pocket, closed, again, finished }) {
       lock = await navigator.wakeLock.request("screen");
       if (over) lock.release();
     } catch {
-      toast("This browser cannot keep the screen on. Pocket mode works while it is off.");
+      toast("This browser can’t keep the screen awake. Use Pocket with the phone locked.");
     }
   }
 
@@ -160,7 +156,7 @@ export function run(steps, { title, pocket, closed, again, finished }) {
       player = made;
       await player.play();
     } catch (e) {
-      toast(`Could not start: ${e.message}`);
+      toast(`Couldn’t start: ${e.message}`);
       if (!over) close();
       return;
     }
@@ -177,6 +173,5 @@ export function run(steps, { title, pocket, closed, again, finished }) {
   }
   start();
 
-  // The back button asks before ending the workout.
   return { ask, isOver: () => over };
 }

@@ -1,10 +1,6 @@
-// Workouts and their text form, which is what a link holds after the "#":
-//
+// Workout data model and link fragment format (specified in site/llms.txt):
 //   Leg day; Warm up 5:00, 3x(Ski 1:00, Rest 0:30), Cool down 2:00
-//
-// A workout is { title, items }. An item is a step, { name, secs }, or a block
-// of rounds, { rounds, items }. site/llms.txt describes the text form to
-// people and agents.
+// Workout: { title, items }. Item: { name, secs } or { rounds, items }.
 
 export const LIMITS = { name: 60, rounds: 99, steps: 2000, secs: 3 * 60 * 60 };
 
@@ -18,8 +14,7 @@ export function formatTime(secs) {
   return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
 }
 
-// 1:30, 1:02:30, 90s, 5min or 1m30s. A bare "50m" is not a time, because it is
-// more likely to be a distance. Returns null when the text is not a time.
+// Accepts m:ss, h:mm:ss, 90s, 5min or 1m30s. Rejects bare "50m" (likely a distance).
 export function parseTime(text) {
   const clock = /^(?:(\d+):)?(\d+):(\d{2})$/.exec(text);
   if (clock) return Number(clock[1] ?? 0) * 3600 + Number(clock[2]) * 60 + Number(clock[3]);
@@ -30,8 +25,7 @@ export function parseTime(text) {
 
 // ---- text to workout
 
-// Reads the text form. Commas and new lines separate items, and a missing ")"
-// at the end is supplied, because some apps cut it off a link.
+// Missing trailing ")" is accepted because chat apps often clip it from links.
 export function parse(text) {
   const [, title = "", body] = /^(?:([^;()]*);)?([^]*)$/.exec(text);
   if (/\d:\d\d\s*$/.test(title)) throw new WorkoutError("Separate steps with commas. Only the title ends with “;”");
@@ -48,11 +42,11 @@ export function parse(text) {
       const c = body[at++];
       if (c === "(") {
         const rounds = /^\s*(\d+)\s*[x×*]\s*$/i.exec(word);
-        if (!rounds) throw new WorkoutError(`“${word.trim()}(” should be a number of rounds, such as 3x(`);
+        if (!rounds) throw new WorkoutError(`“${word.trim()}(” needs a number of rounds, e.g. 3x(`);
         word = "";
         list.push({ rounds: inRange(Number(rounds[1]), 1, LIMITS.rounds, "rounds"), items: items(depth + 1) });
       } else if (c === ")") {
-        if (!depth) throw new WorkoutError("There is a “)” without a “(” before it");
+        if (!depth) throw new WorkoutError("“)” without a matching “(”");
         finish();
         return list;
       } else if (c === "," || c === "\n") {
@@ -68,15 +62,15 @@ export function parse(text) {
   }
 
   const workout = { title: cleanName(title), items: items(0) };
-  if (!workout.items.length) throw new WorkoutError("There are no steps");
-  timeline(workout); // checks the limits
+  if (!workout.items.length) throw new WorkoutError("Workout has no steps");
+  timeline(workout); // enforces step and duration limits
   return workout;
 }
 
 function step(text) {
   const words = text.split(/\s+/);
   const secs = parseTime(words.at(-1));
-  if (secs === null) throw new WorkoutError(`“${text}” needs a time at the end, such as 0:30`);
+  if (secs === null) throw new WorkoutError(`“${text}” needs a time, e.g. 0:30`);
   return { name: words.slice(0, -1).join(" ").slice(0, LIMITS.name), secs: inRange(secs, 1, LIMITS.secs, "seconds") };
 }
 
@@ -87,7 +81,7 @@ function inRange(n, min, max, unit) {
 
 // ---- workout to text
 
-// The characters that give the text form its structure cannot be in a name.
+// Strips characters reserved for the text format.
 export const cleanName = (name) =>
   name
     .replace(/[,;()\s]+/g, " ")
@@ -122,8 +116,7 @@ export function fromFragment(fragment) {
   }
 }
 
-// Finds the workout in whatever someone pasted: an answer with a link in it,
-// perhaps as Markdown, or the text form itself.
+// Extracts a workout link (including inside Markdown) or falls back to plain text.
 export function fromPaste(text, host) {
   const found = text.split(new RegExp(`${host.replaceAll(".", "\\.")}/?#`));
   if (found.length < 2) return parse(text.replace(/^```.*$/gm, "").trim());
@@ -146,11 +139,10 @@ const KINDS = [
 ];
 export const kindOf = (name) => KINDS.find(([, pattern]) => pattern.test(name.trim()))?.[0] ?? "work";
 
-// Every step in order, with its rounds unrolled: { name, secs, at, kind, round }.
-// round is the innermost block's { n, of }, or null outside one.
+// Unrolls rounds into [{ name, secs, at, kind, round }]; round is innermost { n, of } or null.
 export function timeline({ items }) {
   const count = (all) => all.reduce((sum, i) => sum + (i.rounds ? i.rounds * count(i.items) : 1), 0);
-  if (count(items) > LIMITS.steps) throw new WorkoutError(`A workout can have at most ${LIMITS.steps} steps`);
+  if (count(items) > LIMITS.steps) throw new WorkoutError(`Workouts can have at most ${LIMITS.steps} steps`);
   const steps = [];
   let at = 0;
   const add = (all, round) => {
@@ -164,7 +156,7 @@ export function timeline({ items }) {
     }
   };
   add(items, null);
-  if (at > LIMITS.secs) throw new WorkoutError(`A workout can last at most ${formatTime(LIMITS.secs)}`);
+  if (at > LIMITS.secs) throw new WorkoutError(`Workouts can last at most ${formatTime(LIMITS.secs)}`);
   return steps;
 }
 

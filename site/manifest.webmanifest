@@ -1,7 +1,7 @@
 {
   "name": "Intervals",
   "short_name": "Intervals",
-  "description": "An interval timer for gym workouts",
+  "description": "Interval timer for gym workouts",
   "id": "./",
   "start_url": "./",
   "scope": "./",

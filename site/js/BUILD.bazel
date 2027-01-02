@@ -1,17 +1,13 @@
-# The site's JavaScript modules, which the browser loads as they are: one
-# js_library each, depending on the modules it imports. The PostHog client comes
-# from benbirt/flip7-scorecard.
+# Served as unbundled ES modules; analytics.js comes from @flip7_scorecard.
 
 load("@aspect_rules_js//js:defs.bzl", "js_library")
 
-# Workouts, their text form and links.
 js_library(
     name = "workout",
     srcs = ["workout.js"],
     visibility = ["//tests:__pkg__"],
 )
 
-# The step names that have a recorded clip.
 js_library(
     name = "exercises",
     srcs = ["exercises.js"],
@@ -21,7 +17,6 @@ js_library(
     ],
 )
 
-# When each sound starts, and a workout as one MP3 file.
 js_library(
     name = "track",
     srcs = ["track.js"],
@@ -32,33 +27,28 @@ js_library(
     ],
 )
 
-# The two ways of playing a workout.
 js_library(
     name = "players",
     srcs = ["players.js"],
     deps = [":track"],
 )
 
-# The text given to an AI app.
 js_library(
     name = "prompt",
     srcs = ["prompt.js"],
     visibility = ["//tests:__pkg__"],
 )
 
-# Saved workouts and settings.
 js_library(
     name = "store",
     srcs = ["store.js"],
 )
 
-# Helpers for building the page.
 js_library(
     name = "dom",
     srcs = ["dom.js"],
 )
 
-# The workout editor.
 js_library(
     name = "editor",
     srcs = ["editor.js"],
@@ -68,7 +58,6 @@ js_library(
     ],
 )
 
-# The full-screen countdown.
 js_library(
     name = "run",
     srcs = ["run.js"],
@@ -81,7 +70,6 @@ js_library(
     ],
 )
 
-# Where analytics counts and the events it sends.
 js_library(
     name = "analytics_events",
     srcs = ["analytics_events.js"],
@@ -89,7 +77,6 @@ js_library(
     deps = [":workout"],
 )
 
-# The page.
 js_library(
     name = "app",
     srcs = ["app.js"],
@@ -107,8 +94,7 @@ js_library(
     ],
 )
 
-# The self-contained PostHog SDK file, which analytics.js imports. The /dir
-# target gives posthog-js's own directory, without its dependencies.
+# Extracts the standalone PostHog bundle imported by analytics.js (/dir avoids transitive deps).
 genrule(
     name = "posthog",
     srcs = ["//:node_modules/posthog-js/dir"],

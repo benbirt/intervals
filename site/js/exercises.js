@@ -1,5 +1,4 @@
-// The step names with a recorded clip in site/sounds/, as they are spoken.
-// After changing them, run //tools/sounds to record the clips again.
+// Step names with recorded clips in site/sounds/. Re-run //tools/sounds after editing.
 
 export const NAMES = `
 Work, Rest, Long rest, Recover, Recovery, Active recovery, Break, Water, Transition, Walk, Jog, Run, Sprint, Easy, Hard,
@@ -34,12 +33,12 @@ Child's pose, Cobra, Pigeon pose, Foam roll, Hip openers, Arm circles, Leg swing
   .map((n) => n.trim())
   .filter(Boolean);
 
-// The words spoken that are not step names.
+// Non-step phrases recorded by //tools/sounds.
 export const PHRASES = { complete: "Workout complete." };
 
 export const fileOf = (name) => name.toLowerCase().replace(/'/g, "").replace(/ /g, "-");
 
-// Push-ups, pushups and push up are all the same exercise.
+// Normalise spelling variants (e.g. "Push-ups", "pushups", "push up") to one key.
 const key = (name) =>
   name
     .toLowerCase()
@@ -48,11 +47,9 @@ const key = (name) =>
     .replace(/s$/, "");
 const FILES = new Map(NAMES.map((n) => [key(n), fileOf(n)]));
 
-// The clip that speaks a step's name, or null when there is none.
 export const clipFor = (name) => FILES.get(key(name)) ?? null;
 
-// The same without a count or distance: "10 push-ups" and "Row 500m" have no
-// clip of their own, but "Push ups" and "Row" say enough when live speech is
-// not available.
+// Falls back to stripping a leading/trailing count or distance (e.g. "10 push-ups",
+// "Row 500m") for Pocket mode, where live speech is unavailable.
 export const nearestClipFor = (name) =>
   clipFor(name) ?? clipFor(name.replace(/^\d+\s*x?\s+/i, "").replace(/\s+\d+\s*(m|km|cals?|reps?)?$/i, ""));

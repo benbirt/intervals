@@ -1,11 +1,9 @@
-// Editing a workout's steps and rounds. The editor changes the workout object
-// it is given and calls changed() after every change.
+// Mutates workout in place and calls changed() after each edit.
 
 import { el } from "./dom.js";
 import { formatTime, kindOf, LIMITS, parseTime } from "./workout.js";
 
-// Typed times: 1:30 as it looks, and bare digits as on a microwave, so 130 is
-// 1:30 and 45 is 0:45.
+// Accepts m:ss or microwave-style digits (130 -> 1:30, 45 -> 0:45).
 function typedTime(text) {
   const digits = /^\d+$/.test(text);
   const secs = digits ? Math.floor(Number(text) / 100) * 60 + (Number(text) % 100) : parseTime(text.trim());
@@ -59,7 +57,7 @@ export function editor(root, workout, changed) {
       const name = el("input", {
         class: "name",
         value: item.name,
-        placeholder: "Name, such as Ski",
+        placeholder: "Step, e.g. Ski",
         "aria-label": "Step name",
         list: "exercises",
         maxlength: LIMITS.name,
@@ -96,7 +94,6 @@ export function editor(root, workout, changed) {
     }
   }
 
-  // − value +, where the value can also be typed.
   function stepper(value, what, change) {
     const input = el("input", { value, inputmode: "numeric", "aria-label": what, enterkeyhint: "done" });
     input.onfocus = () => input.select();

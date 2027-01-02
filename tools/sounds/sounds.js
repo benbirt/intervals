@@ -1,9 +1,8 @@
-// Records site/sounds/: a clip for each name in site/js/exercises.js, the beeps
-// and a frame of silence. Needs piper and ffmpeg on the PATH and a Piper voice:
+// Generates site/sounds/ from site/js/exercises.js. Requires piper and ffmpeg on PATH:
 //   bazel run //tools/sounds -- <voice>.onnx
 //
-// Every file is 24 kHz mono MP3 at 48 kbit/s with no header and no bit
-// reservoir, so that site/js/track.js can join files by copying their frames.
+// Output format: 24 kHz mono 48 kbit/s MP3, headerless, no bit reservoir, so
+// site/js/track.js can splice frames directly.
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -31,7 +30,7 @@ function speak(text, file) {
   encode(["-i", wav], `${trim},areverse,${trim},areverse,loudnorm=I=-15:TP=-1.5,apad=pad_dur=0.1`, file);
 }
 
-// notes: [frequency, start, length] in Hz and seconds.
+// notes: [hz, startSecs, durationSecs]
 function beep(notes, file) {
   const wave = notes
     .map(([hz, at, secs]) => {

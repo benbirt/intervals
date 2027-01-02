@@ -1,6 +1,5 @@
 load("@aspect_rules_js//js:defs.bzl", "js_binary")
 
-# Fills in the site's index.html and sw.js.
 js_binary(
     name = "build",
     data = ["//:package_json"],
