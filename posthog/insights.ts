@@ -1,12 +1,10 @@
-// Insights for PostHog's "Intervals usage" dashboard. The query builders come
-// from benbirt/posthog and are typed against Event, so a chart can only use an
-// event and property listed there. //posthog:insights writes INSIGHTS as
-// insights.json for dashboard.tf. //posthog:insights.check runs each query
-// through PostHog's query API, because tofu plan does not check queries.
+// "Intervals usage" dashboard definitions. //posthog:insights emits insights.json
+// for dashboard.tf; run //posthog:insights.check to validate queries against
+// PostHog, since `tofu plan` does not.
 
 import { dashboard, type Insight } from "@benbirt/posthog-dashboard";
 
-/** Written by hand to match benbirt/flip7-scorecard's analytics.js and site/js/analytics_events.js; keep in sync. */
+/** Must match benbirt/flip7-scorecard's analytics.js and site/js/analytics_events.js. */
 type Event =
   | { name: "$pageview" }
   | { name: "workout_started"; mode: string; minutes: number; steps: number }
@@ -14,33 +12,32 @@ type Event =
   | { name: "workout_saved"; minutes: number; steps: number }
   | { name: "prompt_sent"; method: string; change: boolean };
 
-// Filters every query to $host = intervals.benbirt.io; the project is shared with other sites.
+// Project is shared with other sites; every query filters by $host.
 const { trend, funnel } = dashboard<Event>("intervals.benbirt.io");
 
-/** The dashboard, row by row. The keys name the resources in OpenTofu, so renaming one replaces its insight. */
+/** Keys become OpenTofu resource keys; renaming one recreates the insight. */
 export const INSIGHTS: Record<string, Insight> = {
   visitors: {
-    name: "Visitors per day",
-    description:
-      "Unique visitors each day. Cookieless, so visitors can't be told apart across days: don't add days up.",
+    name: "Daily visitors",
+    description: "Unique daily visitors. Cookieless mode cannot link visitors across days; do not sum days.",
     tile: { x: 0, y: 0, w: 6, h: 5 },
     query: trend("$pageview", { math: "dau", interval: "day" }),
   },
   referrers: {
-    name: "Page views, by referrer",
-    description: "Page views in the last 90 days, by the site that linked here ($direct: none).",
+    name: "Page views by referrer",
+    description: "Page views over the last 90 days by referring domain ($direct means none).",
     tile: { x: 6, y: 0, w: 6, h: 5 },
     query: trend("$pageview", { math: "total", interval: "day", breakdown: "$referring_domain", asBars: true }),
   },
   workouts: {
     name: "Workouts started and finished",
-    description: "Workouts started, and workouts that reached their end, each week. Skipping to the end counts.",
+    description: "Weekly counts of started and finished workouts. Skipping to the end counts as finished.",
     tile: { x: 0, y: 5, w: 6, h: 5 },
     query: trend(["workout_started", "workout_finished"], { math: "total", interval: "week" }),
   },
   funnel: {
-    name: "From visit to a finished workout",
-    description: "Visitors who started a workout, and went on to finish one, within a day.",
+    name: "Visit to finished workout",
+    description: "Visitors who started and finished a workout within 24 hours.",
     tile: { x: 6, y: 5, w: 6, h: 5 },
     query: funnel([
       ["$pageview", "Visited"],
@@ -49,32 +46,32 @@ export const INSIGHTS: Record<string, Insight> = {
     ]),
   },
   modes: {
-    name: "Workouts, by mode",
-    description: "Workouts started in the last 90 days, with the screen on (screen) or the phone locked (pocket).",
+    name: "Workouts by playback mode",
+    description: "Workouts started in the last 90 days by mode: screen (awake) or pocket (locked).",
     tile: { x: 0, y: 10, w: 4, h: 5 },
     query: trend("workout_started", { math: "total", interval: "day", breakdown: "mode", asBars: true }),
   },
   minutes: {
-    name: "Length of workouts",
-    description: "Average length in minutes of the workouts started each week.",
+    name: "Average workout length",
+    description: "Weekly average duration in minutes of started workouts.",
     tile: { x: 4, y: 10, w: 4, h: 5 },
     query: trend("workout_started", { math: "avg", of: "minutes", interval: "week" }),
   },
   saved: {
     name: "Workouts saved",
-    description: "Times a workout was saved, or saved again after edits, each week.",
+    description: "Weekly saves, including re-saves after edits.",
     tile: { x: 8, y: 10, w: 4, h: 5 },
     query: trend("workout_saved", { math: "total", interval: "week" }),
   },
   prompts: {
-    name: "AI prompts, by method",
-    description: "Prompts shared to another app or copied in the last 90 days.",
+    name: "AI prompts by method",
+    description: "Prompts shared or copied in the last 90 days.",
     tile: { x: 0, y: 15, w: 6, h: 5 },
     query: trend("prompt_sent", { math: "total", interval: "day", breakdown: "method", asBars: true }),
   },
   changes: {
-    name: "AI prompts, by purpose",
-    description: "Prompts in the last 90 days to change a workout (true) or to create one (false).",
+    name: "AI prompts by purpose",
+    description: "Prompts in the last 90 days: editing a workout (true) or creating one (false).",
     tile: { x: 6, y: 15, w: 6, h: 5 },
     query: trend("prompt_sent", { math: "total", interval: "day", breakdown: "change", asBars: true }),
   },

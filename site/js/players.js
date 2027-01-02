@@ -1,21 +1,18 @@
-// The two ways of playing a workout. Android silences Web Audio while the phone
-// is locked, and stops other apps' music when an <audio> element plays, so
-// neither does for both.
-//
-// A player's position, in seconds, is the workout's clock.
+// Two playback modes because Android silences Web Audio when locked, while an
+// <audio> element stops other apps' music. Player position (seconds) is the clock.
 
 import { filesOf, mp3 } from "./track.js";
 
 async function load(names) {
   const one = async (name) => {
     const response = await fetch(`sounds/${name}.mp3`);
-    if (!response.ok) throw new Error(`Could not load the sound “${name}”`);
+    if (!response.ok) throw new Error(`failed to load “${name}”`);
     return [name, await response.arrayBuffer()];
   };
   return Object.fromEntries(await Promise.all(names.map(one)));
 }
 
-// For a locked phone: one audio file, with controls on the lock screen.
+// Plays a single assembled MP3 through <audio> so playback survives screen lock.
 export async function pocketPlayer(list, played) {
   const buffers = await load(["silence", ...filesOf(list)]);
   const files = Object.fromEntries(Object.entries(buffers).map(([n, b]) => [n, new Uint8Array(b)]));
@@ -35,13 +32,12 @@ export async function pocketPlayer(list, played) {
   };
 }
 
-// For a phone whose screen stays on: plays over other apps' music. The context
-// must have been created during the tap that starts the workout.
+// Web Audio playback over other apps' music. ctx must be created in the start gesture.
 export async function screenPlayer(list, ctx) {
   const buffers = await load(filesOf(list));
   for (const name in buffers) buffers[name] = await ctx.decodeAudioData(buffers[name]);
   let sources = [];
-  let origin = ctx.currentTime; // the context's time at position 0
+  let origin = ctx.currentTime; // ctx.currentTime corresponding to workout t = 0
   const position = () => ctx.currentTime - origin;
 
   function schedule() {

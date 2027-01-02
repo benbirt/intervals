@@ -1,6 +1,5 @@
-// Keeps the whole site on the phone, so that it works offline. //:public fills
-// in the version and the files. A new version is fetched in the background and
-// takes over once the app has been closed.
+// Offline cache; //tools/build substitutes the version and file list.
+// Updates install in the background and activate after all tabs close.
 
 const VERSION = "{{version}}";
 const FILES = ["{{files}}"];

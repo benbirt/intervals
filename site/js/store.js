@@ -1,5 +1,4 @@
-// What the phone remembers: the saved workouts, as [{ id, text }] in the text
-// form of workout.js, and whether workouts run in pocket mode.
+// Local storage: saved workouts as [{ id, text }] (workout.js text form) and pocket mode flag.
 
 const KEY = "intervals/v1";
 const EMPTY = { saved: [], pocket: false };
@@ -17,18 +16,16 @@ export const saved = () => read().saved;
 export const isPocket = () => read().pocket;
 export const setPocket = (pocket) => write({ pocket });
 
-// Saves over the workout with this id, or as a new one. Returns the id.
 export function save(id, text) {
   const list = saved();
   const existing = list.find((w) => w.id === id);
   if (existing) existing.text = text;
   else list.unshift({ id: (id = crypto.randomUUID()), text });
   write({ saved: list });
-  navigator.storage?.persist?.(); // asks the browser not to clear it when space is short
+  navigator.storage?.persist?.(); // reduce eviction risk under storage pressure
   return id;
 }
 
-// Returns a function that puts the workout back.
 export function remove(id) {
   const before = saved();
   write({ saved: before.filter((w) => w.id !== id) });

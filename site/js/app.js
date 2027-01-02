@@ -1,5 +1,4 @@
-// The page: the list of workouts, the editor and starting a run. The address
-// holds the workout being edited, so a reload or a shared link brings it back.
+// URL hash holds the workout being edited, so reloads and shared links restore it.
 
 import { countVisits } from "./analytics.js";
 import { PRODUCTION_HOST, promptSent, workoutFinished, workoutSaved, workoutStarted } from "./analytics_events.js";
@@ -17,16 +16,15 @@ const STARTERS = [
   "Core; 3x(Plank 0:45, Dead bugs 0:45, Left side plank 0:30, Right side plank 0:30, Rest 1:00)",
 ];
 
-// Counts this visit; countEvent counts what happens in it.
 const countEvent = countVisits(PRODUCTION_HOST);
 
-let workout; // being edited; null on the list
+let workout; // null on the home screen
 let running;
 
 const urlOf = (w) => `${location.origin}${location.pathname}#${toFragment(w)}`;
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-// Opens a workout in the editor. id is its place in the saved list, if it has one.
+// id links the editor session to a saved workout, if any.
 function open(w, id) {
   history.pushState({ id }, "", urlOf(w));
   route();
@@ -39,7 +37,7 @@ function route() {
     try {
       workout = fromFragment(location.hash);
     } catch (e) {
-      problem = `This link does not hold a workout that can be read. ${e.message}.`;
+      problem = `Can’t read this workout link. ${e.message}.`;
     }
   }
   $("#home").hidden = Boolean(workout);
@@ -124,21 +122,21 @@ for (const form of document.querySelectorAll("form.ask")) {
   $("[value=copy]", form).onclick = send("copy", (text) => copyOut(text, "Prompt copied"));
 }
 
-// Links given to other apps always name the deployed site.
+// Always use the production host for outbound links.
 const linkFor = (w) => `https://${PRODUCTION_HOST}/#${toFragment(w)}`;
 
 const shareOut = (data) =>
   navigator.share(data).catch((e) => {
-    if (e.name !== "AbortError") toast("Sharing did not work");
+    if (e.name !== "AbortError") toast("Couldn’t share");
   });
 
 const copyOut = (text, done) =>
   navigator.clipboard.writeText(text).then(
     () => toast(done),
-    () => toast("Copying did not work"),
+    () => toast("Couldn’t copy"),
   );
 
-// ---- the editor
+// ---- editor
 
 function drawEdit() {
   const title = $("#title");
@@ -164,7 +162,7 @@ function summarise() {
   let problem = "";
   try {
     steps = timeline(workout);
-    if (!steps.length) problem = "Add a step to start";
+    if (!steps.length) problem = "Add a step";
   } catch (e) {
     problem = e.message;
   }
@@ -173,15 +171,15 @@ function summarise() {
   $("#start").disabled = $("#save").disabled = $("#share").disabled = Boolean(problem);
 
   const copy = savedCopy();
-  $("#save").textContent = !copy ? "Save" : copy.text === format(workout) ? "Saved" : "Save edits";
+  $("#save").textContent = copy?.text === format(workout) ? "Saved" : "Save";
 
   const pocket = isPocket();
   for (const input of document.querySelectorAll("[name=mode]")) input.checked = (input.value === "pocket") === pocket;
   const silent = [...new Set(steps.map((s) => s.name).filter((n) => !nearestClipFor(n)))];
   $("#mode-note").textContent = !pocket
-    ? "Keeps the screen on and plays over your music."
-    : "Keeps going with the phone locked, but stops your music." +
-      (silent.length ? ` Only beeps, without the name, for ${silent.map((n) => `“${n}”`).join(", ")}.` : "");
+    ? "Keeps the screen awake and plays over your music. Goes silent if you lock the phone."
+    : "Works with the phone locked, but stops your music." +
+      (silent.length ? ` No voice for ${silent.map((n) => `“${n}”`).join(", ")}.` : "");
 }
 
 for (const input of document.querySelectorAll("[name=mode]")) {
@@ -196,7 +194,7 @@ $("#save").onclick = () => {
   history.replaceState({ id }, "");
   summarise();
   countEvent(workoutSaved(timeline(workout)));
-  toast("Saved on this phone");
+  toast("Saved to this phone");
 };
 
 $("#share").onclick = () => {
@@ -210,7 +208,7 @@ $("#list").onclick = () => {
   route();
 };
 
-// ---- running
+// ---- run
 
 function startRun() {
   const steps = timeline(workout);
@@ -235,14 +233,14 @@ $("#start").onclick = () => {
 
 addEventListener("popstate", () => {
   if (running?.isOver())
-    running.ask(); // closes it
+    running.ask(); // closes without prompting
   else if (running) {
     history.pushState({ ...history.state, run: true }, "");
     running.ask();
   } else route();
 });
 
-// ---- the page
+// ---- init
 
 $("#exercises").append(...NAMES.map((value) => el("option", { value })));
 
@@ -255,7 +253,7 @@ addEventListener("beforeinstallprompt", (event) => {
 $("#install").onclick = () => install.prompt();
 addEventListener("appinstalled", () => ($("#install").hidden = true));
 
-// A workout that was running when the page was reloaded is over.
+// Clear stale run state after a reload.
 if (history.state?.run) history.replaceState({ id: history.state.id }, "");
 route();
 navigator.serviceWorker?.register("sw.js");
