@@ -1,13 +1,29 @@
 # dependabot-auto-merge.yml in https://github.com/benbirt/github-infra turns on
 # auto-merge hourly for these pull requests, so they merge once CI passes.
 #
-# Not covered here: .bazelversion, the Bazel modules and the Node version, all
+# Not covered here: .bazelversion, the Bazel modules (Dependabot cannot
+# evaluate a MODULE.bazel that uses aspect_rules_js) and the Node version, all
 # of which scheduled-bazel-updates.yml in benbirt/github-infra advances.
 version: 2
 updates:
-  # posthog-js for the site.
+  # posthog-js for the site; TypeScript and @types/node for posthog/insights.ts.
   - package-ecosystem: npm
     directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    ignore:
+      # Node's types follow the Node version in MODULE.bazel, whose major
+      # version is moved by hand.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+
+  # PostHog provider in posthog/main.tf and its lock, which rules_tofu reads
+  # through tf_providers.from_lock in MODULE.bazel. "opentofu", not
+  # "terraform", which cannot read an OpenTofu lock.
+  - package-ecosystem: opentofu
+    directory: /posthog
     schedule:
       interval: weekly
     cooldown:

@@ -53,6 +53,23 @@ The events sent are `$pageview` and the four in `site/js/analytics_events.js`:
 
 Titles, step names and requests to AI apps are never sent. The client removes the page title and everything after `#` from every event because both hold the workout; `//tests:analytics_test` checks this. PostHog adds browser details such as browser, OS, screen size, language, time zone and referrer.
 
+### Dashboard
+
+The "Intervals usage" dashboard in PostHog project 306168 is defined in `posthog/insights.ts` and applied with OpenTofu through `rules_tofu`, using the query builders and module from `benbirt/posthog`. The `Event` type in `insights.ts` is hand-written and must be kept in sync with `site/js/analytics_events.js`.
+
+Locally, `posthog/run.sh` reads keys from KDE Wallet:
+
+```sh
+bazel build //posthog           # validate without credentials
+posthog/run.sh check-queries    # check queries against PostHog
+posthog/run.sh plan             # preview changes
+posthog/run.sh apply            # apply changes to PostHog
+```
+
+`.github/workflows/posthog.yml` checks queries and plans on pull requests, applies on `main` and checks daily for drift.
+
+State lives in the Cloudflare R2 bucket `intervals-tofu-state`, created by `github/state.tf` in `benbirt/github-infra`. The Cloudflare account token `intervals-tofu` has Object Read & Write on that bucket only; its ID is in `posthog/run.sh` and `.github/workflows/posthog.yml` and changes if the token is replaced. Repository secrets `CLOUDFLARE_API_TOKEN` (the `intervals-tofu` token) and `POSTHOG_API_KEY` are set for both Actions and Dependabot.
+
 ## CI and infrastructure
 
 `.github/workflows/ci.yml` tests pull requests and deploys `main` to GitHub Pages. `benbirt/github-infra` holds the repository settings and opens pull requests for Bazel, Bazel module and Node updates. The DNS record is in `infra/` in `benbirt/benbirt.io`.
